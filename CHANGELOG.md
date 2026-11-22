@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.25.0 — GGS Keys
+
+- **GGS Keys** (`/keys.html`, ☰ → GGS Keys, [docs/keys.md](docs/keys.md)): plug in a USB MIDI keyboard and play.
+  The left hand (the lowest notes, a split point, or both hands) names the chord, and the key is detected while you
+  play. Glowing paths go out to the chords you could play next, each with its numeral, a mood (home, pop, jazzy,
+  darker, mysterious, brighter, tension) and which notes move. The keyboard shows the path in focus as ghost keys
+  with an arrow from each moving key, voiced from your hand so it moves as little as it can (C → F/C: E→F, G→A).
+  There is a zoomable keyboard (25 to 88 keys), note names and scale dots, a built-in piano, the path of played
+  chords and the progression it makes, practice of any of the 82 library progressions, a metronome and a MIDI
+  monitor. Web MIDI works in Chrome, Edge, Brave, Opera and Firefox; Safari has none, so use the computer keyboard or
+  mouse there.
+- `npm run keys:file`: the same page as one HTML file, to open from disk or host anywhere.
+- Song library (`npm run song:library`): fetch a Drive folder of songs, analyse each, summarise them as one reference
+  ([docs/song-studies.md](docs/song-studies.md)).
+
 ## 0.24.0 — The film
 
 - **A 36-second animated score** of the Kaleidoscope preset (`npm run film`, `npm run film:record`,

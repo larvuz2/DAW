@@ -1,0 +1,96 @@
+// GGS Keys' engine: the left hand names the chord, the key follows the playing, and every next chord is voiced from
+// the notes under the hand now, moving as little as it can.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createEngine, ENGINE_DEFAULTS, degreeName } from '../src/keys/engine.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function engine(over = {}) { return createEngine({ ...structuredClone(ENGINE_DEFAULTS), ...over }); }
+const play = (e, notes) => { e.allOff(); for (const n of notes) e.noteOn(n, 0.8); };
+
+test('the lowest notes are the left hand and name the chord; the rest is melody', () => {
+  const e = engine();
+  play(e, [48, 52, 55, 76]);
+  assert.deepEqual(e.state.left, [48, 52, 55]);
+  assert.deepEqual(e.state.right, [76]);
+  assert.equal(e.state.current.name, 'C');
+  // a spread left hand (G2–F3–B3) stays one hand
+  play(e, [43, 53, 59]);
+  assert.deepEqual(e.state.left, [43, 53, 59]);
+  assert.equal(e.state.current.name, 'G7');
+  // a bass note with a chord far above: the right hand fills in the chord
+  play(e, [36, 72, 76, 79]);
+  assert.deepEqual(e.state.left, [36]);
+  assert.equal(e.state.current.name, 'C');
+  // a shell (root + 7th) is named as one
+  play(e, [48, 58]);
+  assert.equal(e.state.current.name, 'C7');
+});
+
+test('a split point and "both hands" work as the settings say', () => {
+  const e = engine({ split: 'note', splitNote: 60 });
+  play(e, [48, 55, 64, 67]);
+  assert.deepEqual(e.state.left, [48, 55]);
+  const both = engine({ split: 'all' });
+  play(both, [48, 55, 64, 71]);
+  assert.equal(both.state.current.name, 'Cmaj7');
+});
+
+test('C major: F is two notes away (E→F, G→A), Am is one (G→A) — as the page draws them', () => {
+  const e = engine();
+  play(e, [48, 52, 55]);
+  const byName = Object.fromEntries(e.state.suggestions.map((s) => [s.name, s]));
+  assert.ok(byName.F && byName.Am, `paths: ${e.state.suggestions.map((s) => s.name)}`);
+  assert.deepEqual(byName.F.voicing.moves.map((m) => [m.from, m.to]), [[52, 53], [55, 57]]);
+  assert.deepEqual(byName.F.voicing.stays, [48]);
+  assert.deepEqual(byName.Am.voicing.moves.map((m) => [m.from, m.to]), [[55, 57]]);
+  // the nearest path comes first, and the paths are of different moods
+  assert.ok(e.state.suggestions[0].voicing.moves.length <= 1);
+  assert.ok(new Set(e.state.suggestions.map((s) => s.mood)).size >= 4);
+});
+
+test('G7 resolves to Cmaj7 by its guide tones; letting go keeps the chord and its paths', async () => {
+  const e = engine();
+  play(e, [43, 53, 59]);
+  const c = e.state.suggestions.find((s) => s.name === 'Cmaj7');
+  assert.ok(c);
+  assert.deepEqual(c.voicing.moves.map((m) => [m.from, m.to]), [[43, 48], [53, 52]]);
+  e.noteOff(43); e.noteOff(53); // released one finger at a time
+  assert.equal(e.state.current.name, 'G7');
+  e.noteOff(59);
+  assert.equal(e.state.live, false);
+  assert.equal(e.state.current.name, 'G7');
+  assert.deepEqual(e.state.lastLeft, [43, 53, 59]);
+});
+
+test('the key follows the playing, and the history reads in it', async () => {
+  const e = engine();
+  let clock = performance.now(); // a clock that only moves forward: two seconds per chord
+  for (const chord of [[50, 53, 57, 60], [43, 53, 59], [48, 52, 55, 59], [45, 52, 55, 60]]) {
+    play(e, chord); await wait(170);
+    clock = Math.max(clock, performance.now());
+    for (let i = 1; i <= 20; i++) e.tick((clock += 100));
+  }
+  assert.ok(['C major', 'A minor'].includes(e.state.key.name), e.state.key.name);
+  assert.deepEqual(e.state.history.map((h) => h.name), ['Dm7', 'G7', 'Cmaj7', 'Am7']);
+  e.clearHistory();
+  assert.equal(e.state.history.length, 0);
+});
+
+test('the sustain pedal holds notes; moods and counts follow the settings', () => {
+  const e = engine({ count: 3, moods: { home: true, pop: true, jazzy: false, dark: false, mysterious: false, bright: false, tense: true } });
+  play(e, [48, 52, 55]);
+  assert.ok(e.state.suggestions.length <= 3);
+  assert.ok(e.state.suggestions.every((s) => ['home', 'pop', 'tense'].includes(s.mood)));
+  e.pedal(true); e.noteOff(48);
+  assert.ok(e.state.held.has(48));
+  e.pedal(false);
+  assert.equal(e.state.held.size, 0);
+});
+
+test('tensions are named against the chord', () => {
+  assert.equal(degreeName(62, 48, 'maj7'), '9');
+  assert.equal(degreeName(66, 48, '7'), '#11');
+  assert.equal(degreeName(63, 48, 'm7'), '♭3');
+  assert.equal(degreeName(69, 48, '7'), '13');
+});

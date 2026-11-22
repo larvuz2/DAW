@@ -23,6 +23,8 @@ export default defineConfig({
     }
   },
   build: {
+    // the studio, and GGS Keys (live harmony for a MIDI keyboard) as a page of its own
+    rollupOptions: { input: { main: new URL('./index.html', import.meta.url).pathname, keys: new URL('./keys.html', import.meta.url).pathname } },
     outDir: 'dist',
     sourcemap: false,
     chunkSizeWarningLimit: 1200

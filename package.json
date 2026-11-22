@@ -1,6 +1,6 @@
 {
   "name": "ggs",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "private": true,
   "description": "GGS - a browser-based, pattern-and-playlist DAW (Node.js + React) with an MCP server so Claude can make beats with you.",
   "license": "MIT",
@@ -22,6 +22,7 @@
     "test": "npm test -w packages/core && npm test -w packages/synth-dsp && npm test -w packages/chord-grid && npm test -w server && npm test -w client",
     "docs:av": "node scripts/av-bible.mjs",
     "film": "node tools/film/kaleidoscope.mjs",
+    "keys:file": "node scripts/keys-standalone.mjs",
     "film:record": "node tools/film/record.mjs",
     "docs:mcp": "cd server && node ../scripts/gen-mcp-docs.mjs",
     "test:e2e": "npm run build && playwright test",

@@ -132,6 +132,11 @@ export function Toolbar() {
       title: 'Levels, spectrum, notes, transport, markers, automation and the visual lanes of what this tab plays, ~60 times a second, for TouchDesigner, Blender, Unreal… (docs/av-bridge.md)',
       onClick: () => st.setAvBridge(!now.avBridge)
     },
+    {
+      label: 'GGS Keys — live harmony for a MIDI keyboard ↗',
+      title: 'Plug in a USB keyboard: the left hand names the chord, the page shows where it could go next (opens in a new tab)',
+      onClick: () => window.open('/keys.html', '_blank', 'noopener')
+    },
     { label: 'Reset window layout', onClick: st.resetLayout },
     { label: 'Keyboard shortcuts & help', onClick: () => st.openWindow('help') },
     { label: `About ${APP_NAME}…`, onClick: () => st.showAbout() }

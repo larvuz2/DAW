@@ -108,6 +108,8 @@ fixtures/av/          audio → visual test song + a real capture of the bridge 
 tools/song-analyzer/  song studies: the Python analyzer (stems, beats, key, chords, structure, notes, timbre; its own
                       .venv, git-ignored) + measure.mjs (the studio's meter), to-daw.mjs (analysis → blueprint, preview
                       and transcription projects, study card, --save-template), audition.mjs, bundle.mjs
+client/keys.html      GGS Keys (docs/keys.md): live harmony for a MIDI keyboard, a page of its own (client/src/keys: engine.js =
+                      hands, chord, key, voice-led paths; draw.js; input.js = Web MIDI; scripts/keys-standalone.mjs = one HTML file)
 tools/film/           the film (docs/film.md): kaleidoscope.mjs = a 36 s piece on the Kaleidoscope preset, its audio and
                       what every voice's layers did 60×/s (read through renderPatch's `tap`), player.js + player.html = the
                       page that draws it (draw(t) remembers nothing), record.mjs = frames via Playwright → ffmpeg → MP4

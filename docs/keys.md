@@ -1,0 +1,87 @@
+# GGS Keys — live harmony for a MIDI keyboard
+
+Plug a USB keyboard into the computer and play. The **left hand names the chord**: by default the lowest notes you
+play, within a tenth or so of the lowest one. The page shows that chord big in the middle, with the notes under it and
+what each melody note is against it (9, ♯11, 13…). Around it are glowing **paths** to the chords you could play next,
+each with:
+- its numeral in the key;
+- a mood: *home, pop, jazzy, darker, mysterious, brighter, tension*;
+- how many notes move and which ones (`move 2: E→F G→A`).
+
+The keyboard below shows the path in focus as **ghost keys**: the nearest path by default, or the one you point at.
+An arrow runs from each key that moves to where it goes, and the keys that stay are outlined. The key you are playing
+in is detected all the time, from what you played over the last 20 seconds or so (adjustable), or you can lock it.
+
+Open it in the studio from **☰ → GGS Keys** (a new tab at `/keys.html`), or use the single-file version (below).
+
+## Connecting the keyboard
+
+1. Plug the keyboard in by USB (or a USB-MIDI interface) **before** pressing *Connect*.
+2. Press **Connect MIDI keyboard** at the top and allow MIDI devices when the browser asks.
+3. The pill turns green and shows the keyboard's name. More than one input? Choose one under *Settings → MIDI keyboard*.
+
+| Browser | Web MIDI |
+|---|---|
+| Chrome, Edge, Opera | yes (asks once per site) |
+| Brave | yes: allow *MIDI device control* for the site (shield or site settings) if it does not ask |
+| Firefox | yes, after its permission prompt |
+| Safari (macOS, iOS) | **no**: Safari has no Web MIDI. Play with the computer keyboard or the mouse, or use another browser |
+
+Web MIDI needs a secure page: `https://…`, `http://localhost` / `127.0.0.1` (the studio on your computer), or a file
+opened from disk. Inside an embedded frame (an artifact preview, for example) the browser may refuse MIDI. The page
+says so; open it on its own there.
+
+Without a keyboard: **A W S E D F T G Y H U J K O L P** play an octave and a half, **Z / X** move the octave, **space**
+is the sustain pedal, and the drawn keys can be clicked or touched. With *Clicks hold notes*, chords can be built one
+click at a time.
+
+## What it listens to
+
+- **Hands**: *the lowest notes (auto)*, *everything below a split* (a note you choose), or *all notes* (two-hand chords).
+  In auto mode a wide gap with three or more notes above it is the right hand coming in low.
+- **Chord from**: the left hand only, or the left hand with the right helping when the left plays one or two notes (a
+  bass note, or a root and seventh, `C7` as a shell). This is the default. Or both hands.
+- **Key**: the notes played, weighted by how long they sound (the left hand more), fade over the *memory*. A new key
+  has to lead for about two seconds before the page follows it, so one borrowed chord does not switch it. *Forget what
+  was played* starts over.
+- **Sustain pedal** (CC 64) holds notes. Velocity-0 note-ons count as note-offs, as many keyboards send them.
+
+## The paths
+
+The next chords come from the studio's harmony engine (`packages/core/src/chordflow.js`: `suggestNext`, and
+`substitutions` for tritone substitutes and approach chords). They are ranked by how tonal music usually moves, and
+then one of each mood is picked before a second of any. Each path is **voiced from the notes under your left hand
+now**:
+- every permutation of the chord's root, third, seventh and colour tones is tried against your notes;
+- the one that moves least is kept, with fewer moving fingers preferred, inversions allowed (C → F/C moves E→F and
+  G→A), mud low down avoided, and the root required so the page can recognise the chord when you get there.
+
+The paths stay after you let go, voiced from the last full chord. *Chord colour* chooses triads, sevenths or 9ths and
+beyond, or follows what you play.
+
+## Settings and modules
+
+- **Paths**: how many (3–6), which moods, labels on or off, hear a path when you point at it.
+- **Keyboard**: 25 / 37 / 49 / 61 / 76 / 88 keys, zoom (+ / −, Ctrl + wheel), move (◀ ▶, Shift + wheel), note names,
+  dots on the notes of the key, and following your hands when you play outside the view.
+- **Sound**: a built-in electric piano, for a controller without speakers or to hear a path. Turn it off when the
+  keyboard has its own sound.
+- **Path of played chords**, with its numerals and the progression it makes (`ii-V-I`).
+- **Practice a progression**: any of the 82 progressions in the library, in the detected key or one you choose. The next
+  chord is the path in focus, voiced from your hand; play it to move on. It counts chords and a streak.
+- **Metronome** with tap tempo, and a **MIDI monitor** that shows what the keyboard sends.
+
+Settings are kept in the browser (`localStorage`).
+
+## For developers
+
+`client/keys.html` + `client/src/keys/`:
+- `engine.js`: hands, chord reading, key, paths and voicings; no DOM, tested in `client/test/keys.test.js`;
+- `input.js`: Web MIDI and the computer keyboard;
+- `sound.js`: the built-in piano;
+- `draw.js`: the two canvases;
+- `main.js`: settings and modules.
+
+Vite builds it as a second page of the studio (`rollupOptions.input`). `npm run keys:file` (`scripts/keys-standalone.mjs`)
+bundles it with esbuild into one HTML file, `client/dist/ggs-keys.html`; `--fragment` writes the page without its
+`<html>` wrapper. The browser test is `e2e/keys.spec.js`: a pretend Web MIDI input against the real server.
