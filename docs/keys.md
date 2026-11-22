@@ -14,6 +14,13 @@ in is detected all the time, from what you played over the last 20 seconds or so
 
 Open it in the studio from **☰ → GGS Keys** (a new tab at `/keys.html`), or use the single-file version (below).
 
+## Hosting it (Netlify)
+
+`netlify.toml` builds only this page: import the repository in Netlify, pick the branch, keep the settings from the
+file (build `node scripts/keys-standalone.mjs --out netlify/index.html`, publish `netlify`), and deploy. The site is the
+one page at its root, over HTTPS, with a header that allows Web MIDI. Any other static host works the same way:
+`npm ci`, then that build command, then serve the `netlify/` folder.
+
 ## Connecting the keyboard
 
 1. Plug the keyboard in by USB (or a USB-MIDI interface) **before** pressing *Connect*.

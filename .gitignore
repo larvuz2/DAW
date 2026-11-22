@@ -15,3 +15,6 @@ __pycache__/
 # Song studies: the analyzer's environment, uploaded audio and raw analysis output never go into the repository
 tools/song-analyzer/.venv/
 uploads/
+
+# the GGS Keys page built for Netlify (netlify.toml)
+netlify/

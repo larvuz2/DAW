@@ -1,0 +1,18 @@
+# Netlify: publishes GGS Keys only (live harmony for a MIDI keyboard, docs/keys.md) — one self-contained page.
+# The studio itself needs its Node server and is not deployed here.
+[build]
+  command = "node scripts/keys-standalone.mjs --out netlify/index.html"
+  publish = "netlify"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # (the browsers for the end-to-end tests are not needed to build the page)
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Web MIDI for this page; nothing else from the device
+    Permissions-Policy = "midi=(self), camera=(), microphone=(), geolocation=()"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
