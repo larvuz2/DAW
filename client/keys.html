@@ -178,8 +178,10 @@
       <legend>Paths</legend>
       <label class="row"><span>How many</span><input type="range" id="set-count" min="3" max="6" step="1"><output id="count-out"></output></label>
       <label class="row"><span>Chord colour</span><select id="set-colour"><option value="auto">follow my playing</option><option value="triads">triads</option><option value="sevenths">sevenths</option><option value="extended">9ths and beyond</option></select></label>
-      <label class="row"><span>On the keyboard</span><select id="set-focus"><option value="nearest">the nearest path (or the one I point at)</option><option value="none">only the one I point at</option></select></label>
+      <label class="row"><span>On the keyboard</span><select id="set-focus"><option value="nearest">the best path for the phrase (or the one I point at)</option><option value="none">only the one I point at</option></select></label>
       <div id="mood-list" style="display:grid;gap:8px"></div>
+      <label class="toggle"><input type="checkbox" id="set-context"> Choose paths from the last 3 chords <small>(where you come from, not only the chord now)</small></label>
+      <label class="toggle"><input type="checkbox" id="set-showcontext"> Show where I come from under the chord</label>
       <label class="toggle"><input type="checkbox" id="set-words"> Mood labels and descriptions</label>
       <label class="toggle"><input type="checkbox" id="set-paths"> Show the paths</label>
       <label class="toggle"><input type="checkbox" id="set-audition"> Hear a path when I point at it</label>

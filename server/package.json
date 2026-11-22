@@ -1,6 +1,6 @@
 {
   "name": "@ggs/server",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "GGS backend: REST API, WebSocket live sync and MCP server (stdio + Streamable HTTP)",
   "license": "MIT",
   "type": "module",

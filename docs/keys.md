@@ -66,6 +66,29 @@ now**:
 The paths stay after you let go, voiced from the last full chord. *Chord colour* chooses triads, sevenths or 9ths and
 beyond, or follows what you play.
 
+## Where you come from (the last three chords)
+
+The paths are chosen for the phrase, not only for the chord under your hands. The current chord and the two before it
+are read together (`client/src/keys/context.js`); each finding points at chords, with a reason:
+
+| Finding | Points at | Example |
+|---|---|---|
+| a known progression (the 82 in the library) matches the last three (or two) chords | its next chord | Am7 › Dm7 › G7 is the jazz turnaround: Cmaj7 |
+| a cadence: a dominant, more so after a predominant | home, and the deceptive vi | ii–V wants to resolve home |
+| a secondary dominant | the chord it belongs to | A7 after Cmaj7 points at Dm7 |
+| roots falling in fifths | the next fifth down | Em7 › A7 › Dm7: G7 |
+| the bass walking two steps the same way | the next step, as a root or as a slash chord | C › C/B › Am: G, or the chord with that step as its third in the bass |
+| a loop (A B A) | its other half | C › F › C: F |
+| just resolved home | a new phrase (IV, vi, ii) | |
+| the chord you just left | a little less likely, unless the phrase loops | |
+
+These reasons are added to the harmony engine's own ranking, and reasons that agree add up (each counting half as
+much as the one before). They can lift a chord well above the engine's own ranking, but by a capped amount. The best
+path for the phrase is drawn in the middle and shown on the keys; among near-equals, the one that moves fewer fingers
+wins. A path chosen this way says so with **◆** and its reason. Under the chord, *coming from* shows the three chords,
+their functions (T rest, S move away, D tension) and the motion or progression they make.
+*Settings → Paths → Choose paths from the last 3 chords* switches this off.
+
 ## Settings and modules
 
 - **Paths**: how many (3–6), which moods, labels on or off, hear a path when you point at it.

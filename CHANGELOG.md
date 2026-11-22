@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.26.0 — GGS Keys reads where you come from
+
+- **Paths from the last three chords**: GGS Keys reads the current chord and the two before it together, and finds:
+  - a known progression of the library, and its next chord;
+  - a cadence (ii–V wants home, or the deceptive vi);
+  - a secondary dominant's target;
+  - roots falling in fifths, a walking bass, or a loop.
+
+  Those reasons re-rank the paths, the best one for the phrase goes in the middle, and a path chosen this way shows
+  ◆ and its reason. Under the chord, *coming from* shows the three chords, their functions and the motion. Switch it
+  off in Settings → Paths.
+- The hands split at the widest gap only when something is really above it: G2–F3–B3 with a melody on top is one left
+  hand, not a bass note and a right hand.
+- `netlify.toml` builds and publishes GGS Keys alone ([docs/keys.md](docs/keys.md)).
+
 ## 0.25.0 — GGS Keys
 
 - **GGS Keys** (`/keys.html`, ☰ → GGS Keys, [docs/keys.md](docs/keys.md)): plug in a USB MIDI keyboard and play.

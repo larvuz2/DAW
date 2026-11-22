@@ -137,8 +137,9 @@ export function createMap(canvas) {
         g.font = `500 9.5px ${SANS}`; g.fillStyle = hexA(mood.color, 0.9);
         const label = mood.label.toUpperCase().split('').join(String.fromCharCode(8202));
         g.fillText(label, p.x, p.y - size + 2);
-        g.font = `400 ${Math.round(10.5 * sc)}px ${SANS}`; g.fillStyle = hexA(C.ink, 0.45);
-        if (!narrow) g.fillText(sg.words, p.x, p.y + 49);
+        // a path chosen for where the phrase is going says so (◆) and why
+        g.font = `${sg.context ? 500 : 400} ${Math.round(10.5 * sc)}px ${SANS}`; g.fillStyle = sg.context ? hexA('#7fd6a3', 0.85) : hexA(C.ink, 0.45);
+        if (!narrow) g.fillText(sg.context ? `◆ ${sg.words}` : sg.words, p.x, p.y + 49);
       }
       const w = Math.max(120, g.measureText(sg.words).width + 20);
       hits.push({ x: p.x - w / 2, y: p.y - size - 12, w, h: size + 76, index: p.i });
@@ -174,7 +175,17 @@ export function createMap(canvas) {
       if (!cur.single && cur.root !== undefined) { g.font = `400 10px ${MONO}`; g.fillStyle = hexA(col, 0.7 * lit); g.fillText(degreeName(c.k, cur.root, cur.quality || ''), x, cy + 65); }
       x += cw;
     }
-    if (!st.live) { g.font = `400 11px ${SANS}`; g.fillStyle = C.dim; g.fillText('last chord · paths stay until you play again', cx, cy + 92); }
+    // where the playing comes from: the three chords the paths are read from, their functions and their motion
+    const cx3 = st.context;
+    if (ui.showContext && cx3 && cx3.window.length >= 2) {
+      const chain = cx3.window.map((w, i) => (i === cx3.window.length - 1 ? `[${w.name}]` : w.name)).join(' › ');
+      const extra = [cx3.motion.join(' · '), cx3.phrase ? `in “${cx3.phrase}”` : ''].filter(Boolean).join(' · ');
+      g.font = `500 ${narrow ? 10 : 12}px ${SANS}`; g.fillStyle = hexA('#7fd6a3', 0.9 * (0.6 + 0.4 * lit));
+      g.fillText(`coming from  ${chain}`, cx, cy + 94);
+      g.font = `400 ${narrow ? 9.5 : 11}px ${SANS}`; g.fillStyle = hexA(C.ink, 0.5);
+      g.fillText(extra, cx, cy + 111);
+    }
+    if (!st.live) { g.font = `400 11px ${SANS}`; g.fillStyle = C.dim; g.fillText('last chord · paths stay until you play again', cx, cy + (ui.showContext && st.context?.window.length >= 2 ? 128 : 92)); }
 
     // ---- the way here: the last chords, and the progression they make
     if (ui.showHistory && st.history.length) {

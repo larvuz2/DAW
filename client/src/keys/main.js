@@ -11,7 +11,7 @@ const RANGES = { 49: [36, 84], 61: [36, 96], 76: [28, 103], 88: [21, 108], 37: [
 const DEFAULTS = {
   ...ENGINE_DEFAULTS,
   range: [36, 84], follow: true, names: 'pressed', scaleDots: true, showWords: true, showPaths: true, showHistory: true,
-  audition: true, focusMode: 'nearest', latch: false, typing: true,
+  audition: true, focusMode: 'nearest', showContext: true, latch: false, typing: true,
   sound: true, volume: 0.7, device: 'all', channel: 0,
   modules: { practice: false, metronome: false, monitor: false },
   bpm: 96, practiceId: '', practiceKey: 'auto'
@@ -97,7 +97,7 @@ function frame(now) {
   if (target) { st.suggestions = [target, ...st.suggestions.filter((x) => x.name !== target.name)].slice(0, settings.count); }
   ui.focus = ui.hover >= 0 && ui.hover < st.suggestions.length ? ui.hover : st.suggestions.length && settings.focusMode !== 'none' ? 0 : -1;
   ui.lastSuggestions = st.suggestions;
-  const view = { ...ui, showPaths: settings.showPaths, showWords: settings.showWords, showHistory: settings.showHistory, range: settings.range, names: settings.names, scaleDots: settings.scaleDots, split: settings.split, splitNote: settings.splitNote };
+  const view = { ...ui, showContext: settings.showContext, showPaths: settings.showPaths, showWords: settings.showWords, showHistory: settings.showHistory, range: settings.range, names: settings.names, scaleDots: settings.scaleDots, split: settings.split, splitNote: settings.splitNote };
   map.draw(st, view, now);
   keyboard.draw(st, view, now);
   headerKey(st);
@@ -257,6 +257,8 @@ function bindSettings() {
   on('set-focus', 'change', (e) => set('focusMode', e.target.value, false));
   for (const m of Object.keys(MOODS)) on(`mood-${m}`, 'change', (e) => { settings.moods = { ...settings.moods, [m]: e.target.checked }; save(); engine.refresh(); });
   on('set-words', 'change', (e) => set('showWords', e.target.checked, false));
+  on('set-context', 'change', (e) => set('useContext', e.target.checked));
+  on('set-showcontext', 'change', (e) => set('showContext', e.target.checked, false));
   on('set-paths', 'change', (e) => set('showPaths', e.target.checked, false));
   on('set-audition', 'change', (e) => set('audition', e.target.checked, false));
   on('set-names', 'change', (e) => set('names', e.target.value, false));
@@ -296,7 +298,8 @@ function bindSettings() {
   val('set-memory', settings.keyMemory); $('memory-out').textContent = `${settings.keyMemory} s`;
   val('set-count', settings.count); $('count-out').textContent = settings.count; val('set-colour', settings.colour); val('set-focus', settings.focusMode);
   for (const m of Object.keys(MOODS)) chk(`mood-${m}`, settings.moods[m]);
-  chk('set-words', settings.showWords); chk('set-paths', settings.showPaths); chk('set-audition', settings.audition);
+chk('set-context', settings.useContext); chk('set-showcontext', settings.showContext);
+    chk('set-words', settings.showWords); chk('set-paths', settings.showPaths); chk('set-audition', settings.audition);
   val('set-names', settings.names); chk('set-scale', settings.scaleDots); chk('set-follow', settings.follow);
   chk('set-sound', settings.sound); val('set-volume', settings.volume);
   chk('mod-history', settings.showHistory); chk('mod-practice', settings.modules.practice); $('row-practice').hidden = !settings.modules.practice;

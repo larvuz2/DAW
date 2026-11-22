@@ -3,6 +3,7 @@
 // page can show which keys would move). No DOM here: main.js feeds notes in, draw.js reads the state out.
 import { detectChords, detectKey, keyContext, readChord, analyzeChord, chordTension } from '../../../packages/core/src/harmony.js';
 import { suggestNext, substitutions, identifyProgression } from '../../../packages/core/src/chordflow.js';
+import { readContext, family, seventh } from './context.js';
 
 export const NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 export const NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -33,6 +34,7 @@ export const ENGINE_DEFAULTS = {
   keyMemory: 20, // seconds: how long what was played counts for the key
   colour: 'auto', // triads | sevenths | extended | auto (follows what you play)
   count: 5,
+  useContext: true, // read the last three chords (the current one and two before) to choose the paths
   moods: { home: true, pop: true, jazzy: true, dark: true, mysterious: true, bright: true, tense: true }
 };
 
@@ -49,6 +51,7 @@ export function createEngine(settings) {
   let live = false; // true while notes sound
   const history = []; // chords in the order they were played: { name, numeral, t }
   let suggestions = [];
+  let lastContext = { window: [], motion: [], phrase: null, points: [] };
   let leftNotes = [];
   let rightNotes = [];
   let version = 0; // goes up whenever something the page draws changed
@@ -63,11 +66,13 @@ export function createEngine(settings) {
     // auto: the lowest note and what lies close above it is the left hand — cut at the widest gap inside that reach
     const low = notes[0];
     const reach = notes.filter((n) => n - low <= s.handSpan).slice(0, s.maxLeft);
-    let cut = reach.length;
-    // a wide gap inside that reach with a full chord above it (three notes or more) is the right hand coming in low:
-    // cut there (a spread left hand, G2–F3–B3, has only one or two notes above its gap)
-    for (let i = 1; i < reach.length; i++) {
-      if (notes[i] - notes[i - 1] >= 10 && notes.length - i >= 3) { cut = i; break; }
+    // the hands part at the widest gap (a fifth or more) up to the end of that reach — when something is really above
+    // it: a note out of the left hand's reach, or a chord of three notes or more (the right hand coming in low). A spread
+    // left hand alone (G2–F3–B3) has neither, and stays one hand.
+    let cut = reach.length; let widest = 0;
+    for (let i = 1; i <= reach.length && i < notes.length; i++) {
+      const gap = notes[i] - notes[i - 1];
+      if (gap >= 7 && gap > widest && (notes.length > reach.length || notes.length - i >= 3)) { widest = gap; cut = i; }
     }
     return [notes.slice(0, cut), notes.slice(cut)];
   }
@@ -234,7 +239,14 @@ export function createEngine(settings) {
     try { cands = suggestNext(past.filter((x) => !/·/.test(x)), keyName[0], keyName[1], { count: 14, sevenths }); } catch { cands = []; }
     let subs = [];
     try { if (!current.single) subs = substitutions(current.name, keyName[0], keyName[1]).filter((x) => x.kind === 'tritone substitute' || x.kind === 'approach').slice(0, 4); } catch { subs = []; }
+    // where the playing comes from: the current chord and the two before it
+    const window = past.filter((x) => !/·/.test(x)).slice(-3);
+    let context = { window: [], motion: [], phrase: null, points: [] };
+    if (s.useContext) { try { context = readContext(window, key.name); } catch { /* a chord the key cannot read */ } }
+    lastContext = context;
     const pool = [...cands.map((c) => ({ ...c, source: 'next' })), ...subs.map((x) => ({ chord: x.chord, numeral: x.numeral, kind: x.kind, why: x.why, score: 0.5, source: 'sub' }))];
+    // chords the context points to that the engine did not offer join the pool
+    for (const pt of context.points) if (pt.weight > 0 && !pool.some((x) => x.chord === pt.chord)) pool.push({ chord: pt.chord, score: 0.35, source: 'context' });
     const ctx = keyContext(keyName[0], keyName[1]);
     const from = current.single ? null : current;
     const seen = new Set([`${current.root}:${current.quality}`]);
@@ -251,19 +263,39 @@ export function createEngine(settings) {
       const [mood, words] = moodOf(chord, { ...info, numeral: info.numeral || p.numeral }, from);
       if (!s.moods[mood]) continue;
       const voicing = voiceFrom(leftNotes.length ? leftNotes : lastLeft, chord);
-      scored.push({ name: chord.name, numeral: info.numeral || p.numeral || '', mood, words, why: p.why || info.why || '', score: p.score ?? 0.5, voicing, chord });
+      // what the last three chords say about this one: the strongest reason wins the words, the weights add up
+      const weights = []; let reason = ''; let best = 0;
+      for (const pt of context.points) {
+        let pc; try { pc = readChord(pt.chord, ctx); } catch { continue; }
+        const exact = pc.root === chord.root && pc.quality === chord.quality && (pc.bass ?? null) === (chord.bass ?? null);
+        // the same chord with or without a seventh counts (C for Cmaj7), another seventh does not (C7 is not home)
+        const close = pc.root === chord.root && family(pc) === family(chord) && (!seventh(pc) || !seventh(chord) || seventh(pc) === seventh(chord));
+        if (!exact && !close) continue;
+        const w = pt.weight * (exact ? 1 : 0.8);
+        weights.push(w);
+        if (w > best && pt.reason) { best = w; reason = pt.reason; }
+      }
+      // reasons that agree add up, each counting half as much as the one before (two reasons beat one, ten do not win)
+      const pos = weights.filter((w) => w > 0).sort((a, b) => b - a); const neg = weights.filter((w) => w < 0);
+      const boost = pos.reduce((sum, w, i) => sum + w / 2 ** i, 0) + neg.reduce((a, b) => a + b, 0);
+      // the context can lift a chord well above the engine's own ranking, never without limit
+      const score = 0.6 * (p.score ?? 0.5) + Math.max(-0.2, Math.min(0.9, boost));
+      scored.push({ name: chord.name, numeral: info.numeral || p.numeral || '', mood, words: best >= 0.2 ? reason : words, why: p.why || info.why || '', score, base: p.score ?? 0.5, context: best >= 0.2 ? reason : '', voicing, chord });
     }
     // the best first, then one of each mood before a second of any: the paths stay different from each other
     scored.sort((a, b) => b.score - a.score);
     const out = []; const used = new Map();
+    const lead = scored.filter((c) => c.context).slice(0, 2);
+    for (const c of lead) { out.push(c); used.set(c.mood, (used.get(c.mood) || 0) + 1); }
     for (const round of [0, 1, 2]) for (const c of scored) {
       if (out.length >= s.count) break;
       if (out.includes(c)) continue;
       if ((used.get(c.mood) || 0) > round) continue;
       out.push(c); used.set(c.mood, (used.get(c.mood) || 0) + 1);
     }
-    // closest move first: the page draws the nearest path as the main one
-    out.sort((a, b) => a.voicing.moves.length - b.voicing.moves.length || a.voicing.cost - b.voicing.cost || b.score - a.score);
+    // the path that fits the phrase best first (it is drawn in the middle and shown on the keys); among near-equals,
+    // the one that moves fewer fingers
+    out.sort((a, b) => (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || a.voicing.moves.length - b.voicing.moves.length || b.score - a.score);
     suggestions = out;
   }
 
@@ -340,7 +372,7 @@ export function createEngine(settings) {
     get state() {
       return {
         // the chords played so far, read in the key as it stands now
-        version, down, held, pedal, live, key, current, suggestions, noteName,
+        version, down, held, pedal, live, key, current, suggestions, noteName, context: lastContext,
         history: history.map((h) => ({ ...h, numeral: numeralNow(h) })),
         left: leftNotes, right: rightNotes, numeral: numeralNow(current), lastLeft,
         progression: history.length >= 2 ? (() => { try { const k = key.name.split(' '); return identifyProgression(history.slice(-4).map((h) => h.name), k[0], k[1])[0] || null; } catch { return null; } })() : null
