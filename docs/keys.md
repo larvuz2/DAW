@@ -14,6 +14,31 @@ in is detected all the time, from what you played over the last 20 seconds or so
 
 Open it in the studio from **☰ → GGS Keys** (a new tab at `/keys.html`), or use the single-file version (below).
 
+## How chords are named
+
+GGS Keys names a chord the way a pianist plays it (`client/src/keys/naming.js`), from the bass up, by register and in
+the key:
+- **2nds and 9ths:** a 2nd within the octave above the bass is a sus2; an octave or more above, it is a 9th.
+  C3 G3 D4 is **Cadd9(no3)**, not Csus2.
+- **4ths and 11ths:** with a 3rd a 4th is an 11th; without one it is a sus4 (C F B♭ D = C9sus4).
+- **6ths and 13ths:** with a seventh a 6th is a 13th (C E B♭ A = C13); without one it is a 6th (C6, C6/9, Cm6).
+- **Alterations:** ♭9, ♯9, ♯11 and ♭13 are named (C7♯9, Cmaj7♯11, C13♭9); C E G♯ is Caug, and diminished and
+  half-diminished chords have their own names.
+- **No 3rd:** a chord without its 3rd shows "(no3)". The key decides which third the rest of the page assumes:
+  Cadd9 in C major, Cmadd9 in C minor.
+- **The root:** the bass is the root unless another reading clearly explains the notes better. E2 C3 G3 is C/E; C3 E3
+  A3 D4 is C6/9, not Am(add11)/C.
+
+**The right hand:** notes struck *together* with the left hand's chord, within about an eighth of a second, count as
+its colours (C7 in the left hand + A4 = C13). A melody played after the chord does not rename it. The unit tests hold
+the namer to 38 voicings (`client/test/keys.test.js`). Rootless voicings (E3 B♭3 D4 for C9) cannot be named without
+their root and read as what they are on their own.
+
+**What the keys make:** the band above the keyboard names the chord the ghost keys would make, big and at the left,
+using the same namer, so it matches what the centre will show once you get there. With the fingers you have, that can
+be simpler than the path's name: the Fmaj9 path with three fingers plays Fmaj7/A, and each path says so ("keys:
+Fmaj7/A").
+
 ## Hosting it (Netlify)
 
 `netlify.toml` builds only this page: import the repository in Netlify, pick the branch, keep the settings from the

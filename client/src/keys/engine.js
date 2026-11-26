@@ -6,10 +6,13 @@ import { suggestNext, substitutions, identifyProgression } from '../../../packag
 import { readContext, family, seventh } from './context.js';
 import { FEELINGS, kindOf, degreeToken } from './feelings.js';
 import { chordScale } from './scales.js';
+import { nameChord } from './naming.js';
 
 export const NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 export const NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const mod12 = (n) => ((n % 12) + 12) % 12;
+/** Notes struck this close together (ms) are one chord, whichever hand plays them. */
+const TOGETHER_MS = 120;
 // keys whose signature has sharps (spell with sharps there)
 const SHARP_KEYS = new Set(['G major', 'D major', 'A major', 'E major', 'B major', 'F# major', 'E minor', 'B minor', 'F# minor', 'C# minor', 'G# minor', 'D# minor']);
 
@@ -83,12 +86,20 @@ export function createEngine(settings) {
   }
 
   const spell = () => (SHARP_KEYS.has(key.name) ? NAMES_SHARP : NAMES_FLAT);
+  const keyPcsNow = () => new Set((key.scale === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map((x) => mod12(key.tonic + x)));
   const noteName = (n) => spell()[mod12(n)];
 
   /** Name what the left hand (and, when it needs help, the right) plays. */
   function readNow(left, right) {
     const sp = spell();
-    const pool = s.chordFrom === 'both' || (s.chordFrom === 'left+' && new Set(left.map(mod12)).size < 3) ? [...left, ...right] : left;
+    let pool = s.chordFrom === 'both' || (s.chordFrom === 'left+' && new Set(left.map(mod12)).size < 3) ? [...left, ...right] : left;
+    // right-hand notes struck together with the left hand's chord are its colours (C7 + A4 = C13); a melody played
+    // after the chord is not
+    if (pool === left && s.chordFrom === 'left+' && right.length) {
+      const attack = Math.max(...left.map((n) => down.get(n)?.t ?? -1e9));
+      const together = right.filter((n) => Math.abs((down.get(n)?.t ?? -1e9) - attack) <= TOGETHER_MS);
+      if (together.length) pool = [...left, ...together];
+    }
     const pcs = [...new Set(pool.map(mod12))];
     if (!pool.length) return null;
     if (pcs.length === 1) return { name: sp[pcs[0]], root: pcs[0], quality: 'note', bass: mod12(pool[0]), single: true, pcs };
@@ -101,12 +112,17 @@ export function createEngine(settings) {
       const quality = { '5': '5', '': '', m: 'm', '7': '7', maj7: 'maj7', '6': '6', sus4: 'sus4', sus2: 'sus2', '7(♭5)': '7', '+': 'aug' }[q[0]];
       return { name: `${sp[lo]}${q[0]}`, root: lo, quality, bass: lo, pcs, hint: q[1], shell: true };
     }
-    const found = detectChords(pool, { spell: (pc) => sp[pc] });
-    if (!found.length) return null;
-    const best = found[0];
-    // other readings worth knowing (C6 = Am7/C), not the trivial ones (C5 inside C)
-    const alternatives = found.slice(1, 4).filter((x) => x.quality !== '5' && x.score > best.score - 0.15 && x.root !== best.root).map((x) => x.name).slice(0, 2);
-    return { name: best.name, root: best.root, quality: best.quality, bass: best.bass, pcs, alternatives, score: best.score };
+    // named from the bass up, by register and in the key (naming.js); the harmony engine's own reading is the second opinion
+    const keyPcs = keyPcsNow();
+    const named = nameChord([...pool].sort((a, b) => a - b), { spell: sp, keyPcs });
+    if (!named) return null;
+    let alternatives = [];
+    try {
+      const found = detectChords(pool, { spell: (pc) => sp[pc] });
+      alternatives = found.filter((x) => x.quality !== '5' && x.root !== named.root && x.score >= 0.9).map((x) => x.name).slice(0, 1);
+    } catch { /* no second opinion */ }
+    // `name` is what reads in the harmony engine (paths, numerals, scales); `label` is what the page shows
+    return { name: named.symbol, label: named.name, root: named.root, quality: named.quality, bass: named.bass, pcs, alternatives, noThird: named.noThird };
   }
 
   // ------------------------------------------------------------------------------------------- the key, live
@@ -153,7 +169,11 @@ export function createEngine(settings) {
   function voiceFrom(fromNotes, chord) {
     const size = Math.max(1, Math.min(5, fromNotes.length || 3));
     const root = chord.root;
-    const others = [...chord.intervals].sort((a, b) => (IMPORTANCE.indexOf(a) + 99 * (IMPORTANCE.indexOf(a) < 0)) - (IMPORTANCE.indexOf(b) + 99 * (IMPORTANCE.indexOf(b) < 0)))
+    // a diminished or augmented chord is its altered fifth: keep it right after the third (Bdim7 without F is Bm6)
+    const iv = chord.intervals;
+    const order = iv.includes(6) && !iv.includes(7) ? [3, 6, ...IMPORTANCE] : iv.includes(8) && !iv.includes(7) && iv.includes(4) ? [4, 8, ...IMPORTANCE] : IMPORTANCE;
+    const rank = (x) => { const i = order.indexOf(x); return i < 0 ? 99 : i; };
+    const others = [...chord.intervals].sort((a, b) => rank(a) - rank(b))
       .filter((iv) => iv % 12 !== 0).map((iv) => mod12(root + iv));
     const uniq = [...new Set(others)];
     if (size === 1) {
@@ -186,7 +206,10 @@ export function createEngine(settings) {
   function finish(from, to, chord) {
     const moves = from.map((f, i) => ({ from: f, to: to[i] })).filter((m) => m.from !== m.to);
     const stays = from.filter((f, i) => f === to[i]);
-    return { notes: [...to].sort((a, b) => a - b), moves, stays, cost: moves.reduce((a, m) => a + Math.abs(m.to - m.from), 0), chord };
+    const notes = [...to].sort((a, b) => a - b);
+    let label = chord.name;
+    try { label = nameChord(notes, { spell: spell(), keyPcs: keyPcsNow() })?.name || chord.name; } catch { /* the chord's own name */ }
+    return { notes, moves, stays, cost: moves.reduce((a, m) => a + Math.abs(m.to - m.from), 0), chord, label };
   }
   function* permutations(list) {
     if (list.length <= 1) { yield list; return; }
@@ -377,14 +400,14 @@ export function createEngine(settings) {
     const out = [];
     if (current) {
       const nowChord = current.single || current.quality === 'dyad' ? null : (() => { try { return readChord(current.name); } catch { return null; } })();
-      out.push({ role: 'now', name: current.name, numeral: numeralNow(current), scale: nowChord ? chordScale(nowChord, k, nextPath?.chord || null) : null });
+      out.push({ role: 'now', name: current.name, label: current.label, numeral: numeralNow(current), scale: nowChord ? chordScale(nowChord, k, nextPath?.chord || null) : null });
     }
     if (nextPath) {
       const past = [...history.slice(-3).map((h) => h.name), current?.name, nextPath.name].filter(Boolean);
       let then = null;
       try { then = rank(past, nextPath.chord, nextPath.voicing.notes, s.seed + (chordCount + 1) * 7919 + index).list[0] || null; } catch { then = null; }
-      out.push({ role: 'next', name: nextPath.name, numeral: nextPath.numeral, scale: chordScale(nextPath.chord, k, then?.chord || null), why: nextPath.words });
-      if (then) out.push({ role: 'then', name: then.name, numeral: then.numeral, scale: chordScale(then.chord, k, null), why: then.words });
+      out.push({ role: 'next', name: nextPath.name, label: nextPath.voicing.label, numeral: nextPath.numeral, scale: chordScale(nextPath.chord, k, then?.chord || null), why: nextPath.words });
+      if (then) out.push({ role: 'then', name: then.name, label: then.voicing.label, numeral: then.numeral, scale: chordScale(then.chord, k, null), why: then.words });
     }
     queues.set(index, out);
     return out;
@@ -416,7 +439,7 @@ export function createEngine(settings) {
         settleTimer = setTimeout(() => {
           if (current?.name !== name || current.single) return;
           if (history[history.length - 1]?.name !== name) {
-            history.push({ name, numeral: numeralNow(current), t: performance.now() });
+            history.push({ name, label: current.label || name, numeral: numeralNow(current), t: performance.now() });
             if (history.length > 64) history.shift();
             refreshSuggestions(); version++; emit('chord', current);
           }

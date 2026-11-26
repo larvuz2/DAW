@@ -57,8 +57,9 @@ export function createMap(canvas) {
       g.fillText(ui.inputHint, cx, cy + 44);
       return;
     }
-    if (cur.name !== anim.name) {
-      anim.prevName = anim.name; anim.name = cur.name; anim.since = now;
+    const curLabel = cur.label || cur.name;
+    if (curLabel !== anim.name) {
+      anim.prevName = anim.name; anim.name = curLabel; anim.since = now;
       const hit = ui.lastSuggestions?.find((x) => x.name === cur.name || (x.chord && x.chord.root === cur.root && x.chord.quality === cur.quality));
       if (hit) { anim.taken = hit; anim.takenAt = now; }
     }
@@ -132,7 +133,9 @@ export function createMap(canvas) {
       g.fillText(`${sg.numeral}`, p.x, p.y + 18);
       const moves = sg.voicing.moves.map((m) => `${st.noteName(m.from)}→${st.noteName(m.to)}`).join('  ');
       g.font = `400 ${Math.round(11 * sc)}px ${MONO}`; g.fillStyle = hexA(C.ink, 0.62);
-      g.fillText(moves ? `${sg.voicing.moves.length === 1 ? 'move 1' : `move ${sg.voicing.moves.length}`}: ${moves}` : 'same notes', p.x, p.y + 34);
+      // with the fingers you have, the chord may come out simpler than its name (Fmaj9 → Fmaj7/A): say what the keys make
+      const plays = sg.voicing.label && sg.voicing.label !== sg.name ? `keys: ${sg.voicing.label} · ` : '';
+      g.fillText(`${plays}${moves ? `${sg.voicing.moves.length === 1 ? 'move 1' : `move ${sg.voicing.moves.length}`}: ${moves}` : 'same notes'}`, p.x, p.y + 34);
       if (ui.showWords) {
         g.font = `500 9.5px ${SANS}`; g.fillStyle = hexA(mood.color, 0.9);
         const label = mood.label.toUpperCase().split('').join(String.fromCharCode(8202));
@@ -157,10 +160,13 @@ export function createMap(canvas) {
       g.strokeStyle = hexA(C.left, 0.35 * ring); g.lineWidth = 1.5;
       g.beginPath(); g.ellipse(cx, cy - 30, 80 + (1 - ring) * 160, 40 + (1 - ring) * 70, 0, 0, TAU); g.stroke();
     }
-    const big = Math.min(120, W / 7);
+    // the name fits 40 % of the width, however long it is (Cadd9(no3), C13b9…)
+    let big = Math.min(120, W / 7);
     g.font = `250 ${big}px ${SANS}`;
+    const wide = g.measureText(curLabel).width;
+    if (wide > W * 0.4) { big *= (W * 0.4) / wide; g.font = `250 ${big}px ${SANS}`; }
     g.fillStyle = hexA(st.live ? '#fff6e6' : C.ink, (0.25 + 0.75 * enter) * (st.live ? 1 : 0.6));
-    g.fillText(cur.name, cx, cy + 10 * (1 - enter));
+    g.fillText(curLabel, cx, cy + 10 * (1 - enter));
     g.font = `400 14px ${MONO}`; g.fillStyle = hexA(C.left, 0.9 * lit);
     g.fillText([`${st.key.name}`, st.numeral, cur.hint, cur.alternatives?.length ? `or ${cur.alternatives[0]}` : ''].filter(Boolean).join('  ·  '), cx, cy - big * 0.82);
     // the notes under it: the left hand (the chord) in amber, the right hand (melody) in blue with what each is
@@ -214,7 +220,7 @@ export function createMap(canvas) {
           roundRect(g, qx, qy, qw, 66, 10); g.stroke(); g.setLineDash([]);
           g.font = `600 9.5px ${SANS}`; g.fillStyle = hexA(col, 0.95); g.fillText(label[i], qx + 12, qy + 17);
           g.font = `400 9.5px ${MONO}`; g.fillStyle = hexA(C.ink, 0.6); g.fillText(q.numeral || '', qx + 52, qy + 17);
-          g.font = `500 20px ${SANS}`; g.fillStyle = hexA(C.ink, 1); g.fillText(q.name, qx + 12, qy + 41);
+          g.font = `500 20px ${SANS}`; g.fillStyle = hexA(C.ink, 1); g.fillText(q.label || q.name, qx + 12, qy + 41);
           if (q.scale) { g.font = `400 11px ${SANS}`; g.fillStyle = hexA(C.right, 0.9); g.fillText(q.scale.name, qx + 12, qy + 58); }
           g.globalAlpha = 1;
           if (i < queue.length - 1) { g.fillStyle = hexA(C.ink, 0.35 * a); g.font = `400 13px ${SANS}`; g.fillText('↓', qx + qw / 2 - 4, qy + 81); }
@@ -222,7 +228,7 @@ export function createMap(canvas) {
         });
       } else {
         g.textAlign = 'center'; g.font = `400 ${narrow ? 10.5 : 12}px ${SANS}`; g.fillStyle = hexA(C.ink, 0.55);
-        g.fillText(queue.slice(1).map((q, i) => `${i ? 'then' : 'next'} ${q.name}${q.scale ? ` (${q.scale.name})` : ''}`).join('  →  '), cx, lineY + (st.live ? 0 : 18));
+        g.fillText(queue.slice(1).map((q, i) => `${i ? 'then' : 'next'} ${q.label || q.name}${q.scale ? ` (${q.scale.name})` : ''}`).join('  →  '), cx, lineY + (st.live ? 0 : 18));
       }
     }
 
@@ -233,8 +239,8 @@ export function createMap(canvas) {
       g.font = `500 9.5px ${SANS}`; g.fillStyle = C.dim; g.fillText('PATH', hx, hy - 22);
       for (const [i, h] of last.entries()) {
         const a = 0.35 + 0.65 * ((i + 1) / last.length);
-        g.font = `400 14px ${SANS}`; g.fillStyle = hexA(C.ink, a); g.fillText(h.name, hx, hy);
-        const w = g.measureText(h.name).width;
+        g.font = `400 14px ${SANS}`; g.fillStyle = hexA(C.ink, a); g.fillText(h.label || h.name, hx, hy);
+        const w = g.measureText(h.label || h.name).width;
         g.font = `400 10px ${MONO}`; g.fillStyle = hexA(C.left, a * 0.85); g.fillText(h.numeral || '', hx, hy - 15 + 26);
         hx += Math.max(w, g.measureText(h.numeral || '').width) + 14;
         if (i < last.length - 1) { g.fillStyle = hexA(C.ink, 0.25); g.fillText('›', hx - 9, hy); }
@@ -343,15 +349,26 @@ export function createKeyboard(canvas) {
         g.font = `500 11px ${SANS}`; g.textAlign = 'center'; g.fillStyle = hexA(mood.color, 1);
         g.fillText(st.noteName(m.to), bx, y - lift - 2 < 10 ? 12 : y - lift / 2 - 6);
       }
-      g.textAlign = 'right'; g.font = `400 11px ${SANS}`; g.fillStyle = hexA(mood.color, 0.95);
-      g.fillText(`→ ${focus.name}  ${focus.numeral}  ·  ${focus.voicing.moves.length ? `move ${focus.voicing.moves.length}` : 'already there'}`, W - 10, 16);
+      // what these keys make, as the centre will name it when you get there, big at the left
+      const label = focus.voicing.label || focus.name;
+      const moves = focus.voicing.moves.map((m) => `${st.noteName(m.from)}→${st.noteName(m.to)}`).join('  ');
+      g.textAlign = 'left';
+      g.font = `600 22px ${SANS}`;
+      const lw = g.measureText(`→ ${label}`).width;
+      g.font = `400 12px ${MONO}`;
+      const sub = `${focus.numeral}  ·  ${moves ? `move ${focus.voicing.moves.length}: ${moves}` : 'already there'}`;
+      const sw = g.measureText(sub).width;
+      g.fillStyle = 'rgba(7,9,18,0.82)'; roundRect(g, 6, 5, lw + sw + 34, BAND - 10, 8); g.fill();
+      g.strokeStyle = hexA(mood.color, 0.6); g.lineWidth = 1; roundRect(g, 6, 5, lw + sw + 34, BAND - 10, 8); g.stroke();
+      g.font = `600 22px ${SANS}`; g.fillStyle = hexA(mood.color, 1); g.fillText(`→ ${label}`, 16, BAND / 2 + 8);
+      g.font = `400 12px ${MONO}`; g.fillStyle = hexA(C.ink, 0.75); g.fillText(sub, 16 + lw + 12, BAND / 2 + 7);
     }
     // where the left hand is read (a bracket under the band), or the split point
     if (ui.split === 'note') {
       const r = rect(ui.splitNote) || rect(ui.splitNote + 1);
       if (r) { g.strokeStyle = hexA(C.left, 0.7); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(r.x, 12); g.lineTo(r.x, BAND); g.stroke(); g.setLineDash([]); g.font = `500 10px ${SANS}`; g.textAlign = 'left'; g.fillStyle = hexA(C.left, 0.85); g.fillText('L | R', r.x - 13, 10); }
     }
-    if (st.pedal) { g.font = `500 10px ${SANS}`; g.textAlign = 'left'; g.fillStyle = C.pedal; g.fillText('● pedal', 10, 16); }
+    if (st.pedal) { g.font = `500 10px ${SANS}`; g.textAlign = 'right'; g.fillStyle = C.pedal; g.fillText('● pedal', W - 10, 16); }
     // notes played outside the visible range: a mark at that edge
     const outLo = [...st.down.keys()].some((k) => k < lo); const outHi = [...st.down.keys()].some((k) => k > hi);
     g.font = `600 13px ${SANS}`; g.fillStyle = C.left;

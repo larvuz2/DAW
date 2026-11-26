@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.0 — GGS Keys names chords like a pianist
+
+- **A new chord namer** (`naming.js`), from the bass up, by register and in the key. It reads 9ths above the octave
+  as 9ths (C3 G3 D4 = Cadd9(no3)), 11ths, 13ths, sus2 and sus4, ♭9, ♯9, ♯11, ♭13, 6/9, augmented and diminished
+  chords, and inversions. 38 voicings are in the tests, all named as a pianist would; before, 16 of them came out
+  wrong (C6/9 as Amadd11/C, Cm6 as Adim/C, C9sus4 as B♭add9/C).
+- **Right-hand colours:** notes struck together with the left hand's chord count as its extensions (C7 + A4 = C13);
+  a melody played after it does not rename the chord.
+- **The chord the ghost keys make** is named big and at the left of the band above the keyboard, as the centre will
+  name it, and each path says when its keys make a simpler chord than its name ("keys: Fmaj7/A").
+- Diminished and augmented paths keep their altered fifth on the keys (Bdim7 no longer spells Bm6).
+- Long chord names shrink to fit the centre.
+
 ## 0.27.0 — GGS Keys: feelings, surprises, and what comes next
 
 - **Feeling** (Happy, Dreamy, Melancholic, Dark, Mysterious, Epic, Jazzy, or Free) tilts the paths:

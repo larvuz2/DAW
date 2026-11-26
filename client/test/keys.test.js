@@ -177,3 +177,65 @@ test('the queue: now, next and then, each with a scale to improvise with', async
   assert.equal(q[1].scale.name, 'C Ionian');
   assert.ok(q[2].name && q[2].scale.pcs.length >= 5);
 });
+
+// Voicings a pianist plays, and the name they expect (the left hand within its reach; right-hand colours struck with
+// the chord count, a melody after it does not).
+const NOTE_PC = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+const pitches = (s) => s.split(' ').map((x) => { const m = /^([A-G][b#]?)(-?\d)$/.exec(x); return (Number(m[2]) + 1) * 12 + NOTE_PC[m[1]]; });
+const VOICINGS = [
+  ['C3 E3 Bb3 D4', 'C9'], ['C3 Bb3 D4 E4', 'C9'], ['C3 E3 B3 D4', 'Cmaj9'], ['C3 Eb3 Bb3 D4', 'Cm9'], ['C3 E3 G3 D4', 'Cadd9'],
+  ['C3 G3 D4', 'Cadd9(no3)'], ['C3 D3 G3', 'Csus2'], ['C3 F3 G3', 'Csus4'], ['C3 F3 G3 Bb3', 'C7sus4'], ['C3 F3 Bb3 D4', 'C9sus4'],
+  ['C3 G3 Bb3 D4', 'C9(no3)'], ['C3 Bb3 D4 F4', 'C9sus4'], ['C3 Eb3 Bb3 F4', 'Cm11'], ['C3 Eb3 G3 F4', 'Cm(add11)'],
+  ['C3 E3 Bb3 A4', 'C13'], ['C3 Bb3 E4 A4', 'C13'], ['C3 E3 B3 A4', 'Cmaj13'], ['C3 E3 Bb3 F#4', 'C7#11'], ['C3 E3 Bb3 Db4', 'C7b9'],
+  ['C3 E3 Bb3 D#4', 'C7#9'], ['C3 E3 A3 D4', 'C6/9'], ['C3 Eb3 A3', 'Cm6'], ['C3 Eb3 Gb3 A3', 'Cdim7'], ['C3 E3 G#3', 'Caug'],
+  ['C3 Eb3 Gb3 Bb3', 'Cm7b5'], ['E2 C3 G3', 'C/E'], ['C2 E3 G3', 'C'], ['C3 E3 B3 F#4', 'Cmaj7#11'], ['C3 Eb3 B3 D4', 'CmMaj9'],
+  ['C3 E3 G3 A3', 'C6'], ['C3 G3 E4', 'C'], ['C3 Bb3 E4', 'C7'], ['C3 B3 E4', 'Cmaj7'], ['A2 G3 C4 E4', 'Am7'],
+  ['C3 G3 D4 A4', 'C6/9(no3)'], ['D3 C4 F4 A4', 'Dm7'], ['G2 F3 B3 E4', 'G13'], ['F2 Eb3 A3 D4', 'F13']
+];
+
+test('chords are named the way a pianist plays them: 9ths, 11ths, 13ths, sus, altered, no-3rd, inversions', () => {
+  const wrong = [];
+  for (const [voicing, want] of VOICINGS) {
+    const e = engine({ keyMode: 'lock', lockedKey: 'C major' });
+    e.tick();
+    for (const n of pitches(voicing)) e.noteOn(n, 0.8); // struck together
+    const got = e.state.current?.label || e.state.current?.name;
+    if (got !== want) wrong.push(`${voicing}: ${got} (want ${want})`);
+  }
+  assert.deepEqual(wrong, []);
+  // a chord with no 3rd still reads in the key for the paths: Cadd9(no3) is Cadd9 in C major, Cmadd9 in C minor
+  const e = engine({ keyMode: 'lock', lockedKey: 'C minor' });
+  e.tick();
+  for (const n of pitches('C3 G3 D4')) e.noteOn(n, 0.8);
+  assert.equal(e.state.current.label, 'Cadd9(no3)');
+  assert.equal(e.state.current.name, 'Cmadd9');
+});
+
+test('a melody note played after the chord does not rename it', async () => {
+  const e = engine({ keyMode: 'lock', lockedKey: 'C major' });
+  e.tick();
+  for (const n of pitches('C3 E3 Bb3')) e.noteOn(n, 0.8);
+  await wait(300);
+  e.noteOn(69, 0.8); // A4, later
+  assert.equal(e.state.current.label, 'C7');
+});
+
+test('the chord the ghost keys make is named as the page will name it once played', () => {
+  const e = engine({ keyMode: 'lock', lockedKey: 'C major' });
+  e.tick();
+  play(e, [48, 52, 55]);
+  const f = e.state.suggestions.find((x) => x.name === 'F');
+  assert.equal(f.voicing.label, 'F/C');
+});
+
+test('a diminished or augmented path keeps its altered fifth, so its keys are that chord', () => {
+  const e = engine({ keyMode: 'lock', lockedKey: 'C major' });
+  e.tick();
+  play(e, [48, 55, 62]);
+  for (const sg of e.state.suggestions) {
+    if (!/dim|aug|\+/.test(sg.name)) continue;
+    assert.match(sg.voicing.label, /dim|aug|m7b5|\+/, `${sg.name} plays as ${sg.voicing.label}`);
+  }
+  const bdim = e.voiceFrom([48, 55, 62], { root: 11, intervals: [0, 3, 6, 9], name: 'Bdim7', quality: 'dim7' });
+  assert.ok(bdim.notes.some((n) => n % 12 === 5), `Bdim7 keeps F: ${bdim.notes}`);
+});
