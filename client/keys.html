@@ -34,6 +34,8 @@
   .key small { color: var(--dim); font-size: 11px; }
   .meter { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
   .meter div { height: 100%; width: 0; background: var(--left); transition: width 0.4s; }
+  .feel { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
+  .feel select { font-size: 14px; color: var(--left); border-color: rgba(255, 166, 74, 0.5); }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-left: auto; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .legend i { width: 8px; height: 8px; border-radius: 50%; }
@@ -112,6 +114,7 @@
     <div class="brand">GGS Keys <span>· live harmony</span></div>
     <button class="pill" id="midi-pill" type="button" data-state="idle" title="Connect a USB MIDI keyboard"><i></i><span id="midi-text">Connect MIDI keyboard</span></button>
     <div class="key" aria-live="polite"><b id="key-name">C major</b><div class="meter"><div id="key-meter"></div></div><small id="key-alt">listening…</small></div>
+    <label class="feel" title="The feeling the paths lean towards">Feeling <select id="feeling"></select></label>
     <div class="legend" id="legend" aria-label="Path colours"></div>
     <button class="btn" id="btn-clear" type="button" title="Clear the path of played chords">Clear path</button>
     <button class="btn" id="btn-settings" type="button" aria-controls="drawer">Settings</button>
@@ -176,6 +179,8 @@
     </fieldset>
     <fieldset>
       <legend>Paths</legend>
+      <label class="row"><span>Variety</span><input type="range" id="set-variety" min="0" max="100" step="5"><output id="variety-out"></output></label>
+      <p class="help">How new the paths feel: 0 = the same chords always give the same paths; higher = a fresh draw among the good ones each new chord (and each visit), always within the feeling.</p>
       <label class="row"><span>How many</span><input type="range" id="set-count" min="3" max="6" step="1"><output id="count-out"></output></label>
       <label class="row"><span>Chord colour</span><select id="set-colour"><option value="auto">follow my playing</option><option value="triads">triads</option><option value="sevenths">sevenths</option><option value="extended">9ths and beyond</option></select></label>
       <label class="row"><span>On the keyboard</span><select id="set-focus"><option value="nearest">the best path for the phrase (or the one I point at)</option><option value="none">only the one I point at</option></select></label>
@@ -190,7 +195,7 @@
       <legend>Keyboard</legend>
       <label class="row"><span>Size</span><select id="set-preset"><option value="">Choose a size…</option><option value="25">25 keys (C3–C5)</option><option value="37">37 keys (C3–C6)</option><option value="49">49 keys (C2–C6)</option><option value="61">61 keys (C2–C7)</option><option value="76">76 keys (E1–G7)</option><option value="88">88 keys (A0–C8)</option></select></label>
       <label class="row"><span>Note names</span><select id="set-names"><option value="pressed">pressed keys and Cs</option><option value="all">all keys</option><option value="off">none</option></select></label>
-      <label class="toggle"><input type="checkbox" id="set-scale"> Dots on the notes of the key</label>
+      <label class="toggle"><input type="checkbox" id="set-scale"> Dots on the scale to improvise with (rings: notes the next one adds)</label>
       <label class="toggle"><input type="checkbox" id="set-follow"> Follow my hands when I play outside the view</label>
       <p class="help">Zoom with <b>+ / −</b> under the map, or Ctrl + wheel over the keys; move with <b>◀ ▶</b> or Shift + wheel.</p>
     </fieldset>

@@ -1,5 +1,6 @@
 // GGS Keys: plug in a MIDI keyboard and play. The left hand names the chord, the page shows the paths it could take.
 import { createEngine, ENGINE_DEFAULTS, MOODS, NAMES_FLAT } from './engine.js';
+import { FEELINGS } from './feelings.js';
 import { createSound } from './sound.js';
 import { createInput } from './input.js';
 import { createMap, createKeyboard } from './draw.js';
@@ -22,6 +23,8 @@ const settings = load();
 try { if (!localStorage.getItem(STORE) && window.innerWidth < 700) settings.range = [48, 72]; } catch { if (window.innerWidth < 700) settings.range = [48, 72]; }
 settings.moods = { ...ENGINE_DEFAULTS.moods, ...settings.moods };
 settings.modules = { ...DEFAULTS.modules, ...settings.modules };
+// every visit draws new paths: a fresh seed for this session (variety decides how much it matters)
+try { settings.seed = crypto.getRandomValues(new Uint32Array(1))[0]; } catch { settings.seed = Date.now() >>> 0; }
 let saveTimer = 0;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* private window */ } }, 200); };
 
@@ -97,7 +100,8 @@ function frame(now) {
   if (target) { st.suggestions = [target, ...st.suggestions.filter((x) => x.name !== target.name)].slice(0, settings.count); }
   ui.focus = ui.hover >= 0 && ui.hover < st.suggestions.length ? ui.hover : st.suggestions.length && settings.focusMode !== 'none' ? 0 : -1;
   ui.lastSuggestions = st.suggestions;
-  const view = { ...ui, showContext: settings.showContext, showPaths: settings.showPaths, showWords: settings.showWords, showHistory: settings.showHistory, range: settings.range, names: settings.names, scaleDots: settings.scaleDots, split: settings.split, splitNote: settings.splitNote };
+  const queue = ui.focus >= 0 ? engine.queueFor(ui.focus) : engine.queueFor(-1);
+  const view = { ...ui, queue, scaleNow: queue[0]?.scale?.pcs || null, scaleNext: queue[1]?.scale?.pcs || null, showContext: settings.showContext, showPaths: settings.showPaths, showWords: settings.showWords, showHistory: settings.showHistory, range: settings.range, names: settings.names, scaleDots: settings.scaleDots, split: settings.split, splitNote: settings.splitNote };
   map.draw(st, view, now);
   keyboard.draw(st, view, now);
   headerKey(st);
@@ -257,6 +261,8 @@ function bindSettings() {
   on('set-focus', 'change', (e) => set('focusMode', e.target.value, false));
   for (const m of Object.keys(MOODS)) on(`mood-${m}`, 'change', (e) => { settings.moods = { ...settings.moods, [m]: e.target.checked }; save(); engine.refresh(); });
   on('set-words', 'change', (e) => set('showWords', e.target.checked, false));
+  on('feeling', 'change', (e) => set('feeling', e.target.value));
+  on('set-variety', 'input', (e) => { set('variety', Number(e.target.value) / 100); $('variety-out').textContent = `${e.target.value}%`; });
   on('set-context', 'change', (e) => set('useContext', e.target.checked));
   on('set-showcontext', 'change', (e) => set('showContext', e.target.checked, false));
   on('set-paths', 'change', (e) => set('showPaths', e.target.checked, false));
@@ -299,7 +305,9 @@ function bindSettings() {
   val('set-count', settings.count); $('count-out').textContent = settings.count; val('set-colour', settings.colour); val('set-focus', settings.focusMode);
   for (const m of Object.keys(MOODS)) chk(`mood-${m}`, settings.moods[m]);
 chk('set-context', settings.useContext); chk('set-showcontext', settings.showContext);
-    chk('set-words', settings.showWords); chk('set-paths', settings.showPaths); chk('set-audition', settings.audition);
+    $('feeling').innerHTML = Object.entries(FEELINGS).map(([id, f]) => `<option value="${id}" title="${escapeHtml(f.idea)}">${f.label}</option>`).join('');
+  val('feeling', settings.feeling); val('set-variety', Math.round(settings.variety * 100)); $('variety-out').textContent = `${Math.round(settings.variety * 100)}%`;
+  chk('set-words', settings.showWords); chk('set-paths', settings.showPaths); chk('set-audition', settings.audition);
   val('set-names', settings.names); chk('set-scale', settings.scaleDots); chk('set-follow', settings.follow);
   chk('set-sound', settings.sound); val('set-volume', settings.volume);
   chk('mod-history', settings.showHistory); chk('mod-practice', settings.modules.practice); $('row-practice').hidden = !settings.modules.practice;

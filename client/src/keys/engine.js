@@ -4,6 +4,8 @@
 import { detectChords, detectKey, keyContext, readChord, analyzeChord, chordTension } from '../../../packages/core/src/harmony.js';
 import { suggestNext, substitutions, identifyProgression } from '../../../packages/core/src/chordflow.js';
 import { readContext, family, seventh } from './context.js';
+import { FEELINGS, kindOf, degreeToken } from './feelings.js';
+import { chordScale } from './scales.js';
 
 export const NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 export const NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -35,6 +37,9 @@ export const ENGINE_DEFAULTS = {
   colour: 'auto', // triads | sevenths | extended | auto (follows what you play)
   count: 5,
   useContext: true, // read the last three chords (the current one and two before) to choose the paths
+  feeling: 'free', // a feeling the paths lean towards (feelings.js)
+  variety: 0.6, // 0 = always the same answer for the same chords, 1 = a fresh draw among the good ones every chord
+  seed: 1, // set by the page at load: a new session draws new paths
   moods: { home: true, pop: true, jazzy: true, dark: true, mysterious: true, bright: true, tense: true }
 };
 
@@ -228,75 +233,161 @@ export function createEngine(settings) {
     return name.replace(/^([A-G][b#]?)(maj7|m7|7)(?![\d#b])/, (m, r, q) => r + ({ maj7: 'maj9', m7: 'm9', 7: '9' }[q]));
   }
 
-  function refreshSuggestions() {
-    suggestions = [];
-    if (!current || current.single && !current.root && current.root !== 0) return;
+  // a small seeded random source: the same seed gives the same draw (a held chord does not flicker), a new chord a new one
+  function rngOf(seed) {
+    let x = (seed >>> 0) || 0x9e3779b9;
+    return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  }
+  const NOTE = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  /** A chord name recoloured the way the feeling likes it (Fmaj7 → Fadd9 when happy, Fmaj7#11 when dreamy …). */
+  function feelingColour(chord, feeling, rand) {
+    const kind = kindOf(chord);
+    const opts = feeling.colour?.[kind];
+    if (!opts || /\//.test(chord.name)) return null;
+    let r = rand(); let pick = opts[opts.length - 1][0];
+    for (const [q, w] of opts) { if ((r -= w) <= 0) { pick = q; break; } }
+    return `${NOTE[chord.root]}${pick}`;
+  }
+  let chordCount = 0; // goes up with every new chord: each one gets its own draw
+  const recentTops = []; // the paths recently shown first: shown again, they rank a little lower (always new)
+
+  /**
+   * The paths from a chord: the harmony engine's candidates, re-ranked by where the playing comes from (the last three
+   * chords), by the feeling, by what was just played or shown, and — with variety — by a seeded draw.
+   * past: chord names, the current one last · cur: the chord object · left: the notes the left hand holds · seed
+   */
+  function rank(past, cur, left, seed) {
     const keyName = key.name.split(' ');
-    const sevenths = s.colour === 'sevenths' || s.colour === 'extended' || (s.colour === 'auto' && /7|9|11|13|6/.test(current.quality || ''));
-    const past = history.slice(-4).map((h) => h.name);
-    if (!past.length || past[past.length - 1] !== current.name) past.push(current.name);
-    let cands = [];
-    try { cands = suggestNext(past.filter((x) => !/·/.test(x)), keyName[0], keyName[1], { count: 14, sevenths }); } catch { cands = []; }
-    let subs = [];
-    try { if (!current.single) subs = substitutions(current.name, keyName[0], keyName[1]).filter((x) => x.kind === 'tritone substitute' || x.kind === 'approach').slice(0, 4); } catch { subs = []; }
-    // where the playing comes from: the current chord and the two before it
-    const window = past.filter((x) => !/·/.test(x)).slice(-3);
-    let context = { window: [], motion: [], phrase: null, points: [] };
-    if (s.useContext) { try { context = readContext(window, key.name); } catch { /* a chord the key cannot read */ } }
-    lastContext = context;
-    const pool = [...cands.map((c) => ({ ...c, source: 'next' })), ...subs.map((x) => ({ chord: x.chord, numeral: x.numeral, kind: x.kind, why: x.why, score: 0.5, source: 'sub' }))];
-    // chords the context points to that the engine did not offer join the pool
-    for (const pt of context.points) if (pt.weight > 0 && !pool.some((x) => x.chord === pt.chord)) pool.push({ chord: pt.chord, score: 0.35, source: 'context' });
     const ctx = keyContext(keyName[0], keyName[1]);
-    const from = current.single ? null : current;
-    const seen = new Set([`${current.root}:${current.quality}`]);
+    const feeling = FEELINGS[s.feeling] || FEELINGS.free;
+    const rand = rngOf(seed);
+    const sevenths = s.colour === 'sevenths' || s.colour === 'extended' || (s.colour === 'auto' && /7|9|11|13|6/.test(cur.quality || ''));
+    const named = past.filter((x) => !/·/.test(x));
+    let cands = [];
+    try { cands = suggestNext(named, keyName[0], keyName[1], { count: 20, sevenths }); } catch { cands = []; }
+    let subs = [];
+    try { if (!cur.single) subs = substitutions(cur.name, keyName[0], keyName[1]).filter((x) => x.kind === 'tritone substitute' || x.kind === 'approach').slice(0, 4); } catch { subs = []; }
+    let context = { window: [], motion: [], phrase: null, points: [] };
+    if (s.useContext) { try { context = readContext(named.slice(-3), key.name); } catch { /* a chord the key cannot read */ } }
+    const pool = [...cands.map((c) => ({ ...c, source: 'next' })), ...subs.map((x) => ({ chord: x.chord, numeral: x.numeral, kind: x.kind, why: x.why, score: 0.5, source: 'sub' }))];
+    for (const pt of context.points) if (pt.weight > 0 && !pool.some((x) => x.chord === pt.chord)) pool.push({ chord: pt.chord, score: 0.35, source: 'context' });
+    // the feeling's surprises: deliberate moves, each with its reason
+    let curKind = 'maj'; try { curKind = kindOf(readChord(cur.name, ctx)); } catch { /* a dyad */ }
+    // (first in the pool, so a chord the engine also offers keeps the surprise's reason)
+    if (!cur.single) for (const sp of [...feeling.surprises].reverse()) {
+      const root = mod12((sp.from === 'key' ? ctx.tonic : cur.root) + sp.interval);
+      const quality = sp.quality === null ? (curKind === 'min' ? 'm' : '') : sp.quality;
+      pool.unshift({ chord: `${NOTE[root]}${quality}`, score: 0.35, source: 'surprise', reason: sp.reason, sw: sp.weight });
+    }
+    const from = cur.single ? null : cur;
+    const seen = new Set([`${cur.root}:${family(cur)}`]);
+    const recentPlayed = named.slice(-5, -1);
     const scored = [];
     for (const p of pool) {
-      let chord;
-      try { chord = readChord(colourise(p.chord), ctx); } catch { try { chord = readChord(p.chord, ctx); } catch { continue; } }
-      const sig = `${chord.root}:${chord.quality}`;
+      let base;
+      try { base = readChord(p.chord, ctx); } catch { continue; }
+      // the chord's colour: the feeling's taste, or the colour setting
+      let chord = base;
+      const tinted = s.feeling !== 'free' && s.colour === 'auto' && p.source !== 'surprise' ? feelingColour(base, feeling, rand) : null;
+      try { chord = readChord(tinted || colourise(p.chord), ctx); } catch { chord = base; }
+      // a colour must not bring notes from outside the key into a chord that was inside it (Em7 → Em11 adds F#)
+      if (tinted && base.pcs.every((x) => ctx.pcs.has(x)) && !chord.pcs.every((x) => ctx.pcs.has(x))) { try { chord = readChord(colourise(p.chord), ctx); } catch { chord = base; } }
+      const sig = `${chord.root}:${family(chord)}`;
       if (seen.has(sig)) continue;
       seen.add(sig);
       let info = {};
       try { info = { ...analyzeChord(chord, keyName[0], keyName[1]), tension: chordTension(chord, ctx).tension }; } catch { info = {}; }
       info = { ...info, kind: p.kind === 'tritone substitute' || p.kind === 'approach' ? p.kind : info.kind, pool: p.pool };
-      const [mood, words] = moodOf(chord, { ...info, numeral: info.numeral || p.numeral }, from);
+      const numeral = info.numeral || p.numeral || '';
+      const [mood, words] = moodOf(chord, { ...info, numeral }, from);
       if (!s.moods[mood]) continue;
-      const voicing = voiceFrom(leftNotes.length ? leftNotes : lastLeft, chord);
-      // what the last three chords say about this one: the strongest reason wins the words, the weights add up
+      // where the playing comes from (the last three chords)
       const weights = []; let reason = ''; let best = 0;
       for (const pt of context.points) {
         let pc; try { pc = readChord(pt.chord, ctx); } catch { continue; }
         const exact = pc.root === chord.root && pc.quality === chord.quality && (pc.bass ?? null) === (chord.bass ?? null);
-        // the same chord with or without a seventh counts (C for Cmaj7), another seventh does not (C7 is not home)
         const close = pc.root === chord.root && family(pc) === family(chord) && (!seventh(pc) || !seventh(chord) || seventh(pc) === seventh(chord));
         if (!exact && !close) continue;
         const w = pt.weight * (exact ? 1 : 0.8);
         weights.push(w);
         if (w > best && pt.reason) { best = w; reason = pt.reason; }
       }
-      // reasons that agree add up, each counting half as much as the one before (two reasons beat one, ten do not win)
       const pos = weights.filter((w) => w > 0).sort((a, b) => b - a); const neg = weights.filter((w) => w < 0);
-      const boost = pos.reduce((sum, w, i) => sum + w / 2 ** i, 0) + neg.reduce((a, b) => a + b, 0);
-      // the context can lift a chord well above the engine's own ranking, never without limit
-      const score = 0.6 * (p.score ?? 0.5) + Math.max(-0.2, Math.min(0.9, boost));
-      scored.push({ name: chord.name, numeral: info.numeral || p.numeral || '', mood, words: best >= 0.2 ? reason : words, why: p.why || info.why || '', score, base: p.score ?? 0.5, context: best >= 0.2 ? reason : '', voicing, chord });
+      const boost = Math.max(-0.2, Math.min(0.9, pos.reduce((sum, w, i) => sum + w / 2 ** i, 0) + neg.reduce((a, b) => a + b, 0)));
+      // the feeling: degree in the key, kind of chord, the way the root moves
+      const deg = degreeToken(numeral);
+      let feel = (feeling.degrees[deg] || 0) + (feeling.families[kindOf(chord)] || 0) + (from ? feeling.motion[mod12(chord.root - from.root)] || 0 : 0);
+      // what a feeling rejects outright (−0.25 or less: bII when happy, I when dark) is left out, unless the phrase itself
+      // strongly asks for it (a cadence, a known progression)
+      if ((feeling.degrees[deg] ?? 0) <= -0.25 && !(best >= 0.5)) continue;
+      // a chord from outside the key that the feeling does not ask for drifts away from it
+      if (s.feeling !== 'free' && !(deg in feeling.degrees) && info.kind && info.kind !== 'diatonic' && p.source !== 'surprise' && !(best >= 0.2)) feel -= 0.12;
+      if (p.source === 'surprise') feel += 0.12 * (p.sw || 1);
+      // always new: what was just played, or just shown first, ranks a little lower
+      const shown = recentTops.filter((n) => n === chord.name).length;
+      const fresh = -0.07 * Math.min(3, shown) - (recentPlayed.includes(chord.name) && best < 0.3 ? 0.1 : 0);
+      const jitter = (rand() - 0.5) * s.variety * 0.5;
+      const score = 0.6 * (p.score ?? 0.5) + boost + feel + fresh + jitter;
+      const because = best >= 0.2 ? reason : p.source === 'surprise' ? p.reason : '';
+      const voicing = voiceFrom(left, chord);
+      scored.push({ name: chord.name, numeral, mood, words: because || words, why: p.why || info.why || '', score, base: p.score ?? 0.5, context: best >= 0.2 ? reason : '', surprise: p.source === 'surprise' && !(best >= 0.2) ? p.reason : '', feel, voicing, chord });
     }
-    // the best first, then one of each mood before a second of any: the paths stay different from each other
     scored.sort((a, b) => b.score - a.score);
+    // the best first; a feeling with variety keeps one surprise among the paths; then one of each mood before a second
     const out = []; const used = new Map();
-    const lead = scored.filter((c) => c.context).slice(0, 2);
-    for (const c of lead) { out.push(c); used.set(c.mood, (used.get(c.mood) || 0) + 1); }
+    const take = (c) => { if (c && !out.includes(c)) { out.push(c); used.set(c.mood, (used.get(c.mood) || 0) + 1); } };
+    take(scored[0]);
+    for (const c of scored.filter((x) => x.context).slice(0, 1)) take(c);
+    if (s.feeling !== 'free' && s.variety > 0.15) {
+      // one surprise, drawn among the feeling's (the better it fits, the likelier), so it changes from chord to chord
+      const sp = scored.filter((x) => x.surprise);
+      const w = sp.map((x) => Math.exp(3 * x.score)); let r = rand() * w.reduce((a, b) => a + b, 0);
+      take(sp.find((x, i) => (r -= w[i]) <= 0) || sp[0]);
+    }
     for (const round of [0, 1, 2]) for (const c of scored) {
       if (out.length >= s.count) break;
-      if (out.includes(c)) continue;
-      if ((used.get(c.mood) || 0) > round) continue;
-      out.push(c); used.set(c.mood, (used.get(c.mood) || 0) + 1);
+      if (out.includes(c) || (used.get(c.mood) || 0) > round) continue;
+      take(c);
     }
-    // the path that fits the phrase best first (it is drawn in the middle and shown on the keys); among near-equals,
-    // the one that moves fewer fingers
-    out.sort((a, b) => (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || a.voicing.moves.length - b.voicing.moves.length || b.score - a.score);
-    suggestions = out;
+    const head = out[0];
+    const rest = out.slice(1).sort((a, b) => (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || a.voicing.moves.length - b.voicing.moves.length || b.score - a.score);
+    return { list: head ? [head, ...rest] : [], context };
+  }
+
+  function refreshSuggestions() {
+    suggestions = [];
+    queues.clear();
+    if (!current || current.single && !current.root && current.root !== 0) return;
+    const past = history.slice(-4).map((h) => h.name);
+    if (!past.length || past[past.length - 1] !== current.name) past.push(current.name);
+    const r = rank(past, current, leftNotes.length ? leftNotes : lastLeft, s.seed + chordCount * 7919);
+    lastContext = r.context;
+    suggestions = r.list;
+  }
+
+  /**
+   * What comes next if the player follows path `index`: like the next pieces in Tetris — now, next and the one after —
+   * each with the scale to improvise with over it.
+   */
+  const queues = new Map();
+  function queueFor(index) {
+    if (queues.has(index)) return queues.get(index);
+    const k = { tonic: key.tonic, scale: key.scale };
+    const nextPath = suggestions[index] || null;
+    const out = [];
+    if (current) {
+      const nowChord = current.single || current.quality === 'dyad' ? null : (() => { try { return readChord(current.name); } catch { return null; } })();
+      out.push({ role: 'now', name: current.name, numeral: numeralNow(current), scale: nowChord ? chordScale(nowChord, k, nextPath?.chord || null) : null });
+    }
+    if (nextPath) {
+      const past = [...history.slice(-3).map((h) => h.name), current?.name, nextPath.name].filter(Boolean);
+      let then = null;
+      try { then = rank(past, nextPath.chord, nextPath.voicing.notes, s.seed + (chordCount + 1) * 7919 + index).list[0] || null; } catch { then = null; }
+      out.push({ role: 'next', name: nextPath.name, numeral: nextPath.numeral, scale: chordScale(nextPath.chord, k, then?.chord || null), why: nextPath.words });
+      if (then) out.push({ role: 'then', name: then.name, numeral: then.numeral, scale: chordScale(then.chord, k, null), why: then.words });
+    }
+    queues.set(index, out);
+    return out;
   }
 
   // ------------------------------------------------------------------------------------------- notes in
@@ -317,6 +408,8 @@ export function createEngine(settings) {
       const changed = !current || read.name !== current.name;
       current = { ...read, left: [...l] };
       if (changed) {
+        chordCount++;
+        if (suggestions[0]) { recentTops.push(suggestions[0].name); if (recentTops.length > 12) recentTops.shift(); }
         // a chord counts in the history once it has stayed a moment (a rolled chord is one chord, not three)
         clearTimeout(settleTimer);
         const name = current.name;
@@ -368,6 +461,7 @@ export function createEngine(settings) {
     refresh() { refreshSuggestions(); version++; },
     resetKey() { pcWeight.fill(0); key.confidence = 0; version++; },
     clearHistory() { history.length = 0; refreshSuggestions(); version++; },
+    queueFor,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get state() {
       return {

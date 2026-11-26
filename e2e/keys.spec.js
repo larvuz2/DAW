@@ -10,6 +10,8 @@ test('GGS Keys: a MIDI keyboard plays, the left hand names the chord, the paths 
     const input = { id: 'kb1', name: 'Test Piano', manufacturer: 'Test', onmidimessage: null };
     window.__send = (...bytes) => input.onmidimessage && input.onmidimessage({ data: new Uint8Array(bytes) });
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([['kb1', input]]), outputs: new Map(), onstatechange: null });
+    // variety 0: the same chords give the same paths (every visit draws anew otherwise)
+    localStorage.setItem('ggs.keys.v1', JSON.stringify({ variety: 0 }));
   });
   await page.goto('/keys.html');
   await expect(page).toHaveTitle('GGS Keys');

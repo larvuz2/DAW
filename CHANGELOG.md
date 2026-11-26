@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.27.0 — GGS Keys: feelings, surprises, and what comes next
+
+- **Feeling** (Happy, Dreamy, Melancholic, Dark, Mysterious, Epic, Jazzy, or Free) tilts the paths:
+  - which degrees and kinds of chord it prefers, and how the root should move;
+  - how the chords are coloured (add9, maj7♯11, m9, 13 …);
+  - what it never plays.
+
+  Each feeling has a few deliberate surprises with their reasons (★), such as the Lydian II, ♭VImaj7, the Neapolitan
+  or the tritone sub.
+- **Variety**: every new chord and every visit draws anew among the good candidates. Recently played or shown chords
+  rank lower, and a held chord keeps its draw. At 0 % everything is deterministic.
+- **The scale to improvise with** over the chord (chord-scale theory, `scales.js`) and the key, in the middle.
+- **NOW → NEXT → THEN** at the side, like Tetris's next pieces, each with its scale. Scale dots on the keys: filled for
+  now, rings for the notes the next scale adds.
+- The left-hand label and box over the keys are gone.
+
 ## 0.26.0 — GGS Keys reads where you come from
 
 - **Paths from the last three chords**: GGS Keys reads the current chord and the two before it together, and finds:

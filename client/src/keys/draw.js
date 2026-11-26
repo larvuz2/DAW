@@ -162,7 +162,7 @@ export function createMap(canvas) {
     g.fillStyle = hexA(st.live ? '#fff6e6' : C.ink, (0.25 + 0.75 * enter) * (st.live ? 1 : 0.6));
     g.fillText(cur.name, cx, cy + 10 * (1 - enter));
     g.font = `400 14px ${MONO}`; g.fillStyle = hexA(C.left, 0.9 * lit);
-    g.fillText([st.numeral, cur.hint, cur.alternatives?.length ? `or ${cur.alternatives[0]}` : ''].filter(Boolean).join('  ·  '), cx, cy - big * 0.82);
+    g.fillText([`${st.key.name}`, st.numeral, cur.hint, cur.alternatives?.length ? `or ${cur.alternatives[0]}` : ''].filter(Boolean).join('  ·  '), cx, cy - big * 0.82);
     // the notes under it: the left hand (the chord) in amber, the right hand (melody) in blue with what each is
     const leftNotes = st.live ? st.left : cur.left || [];
     const rightNotes = st.live ? st.right : [];
@@ -175,17 +175,56 @@ export function createMap(canvas) {
       if (!cur.single && cur.root !== undefined) { g.font = `400 10px ${MONO}`; g.fillStyle = hexA(col, 0.7 * lit); g.fillText(degreeName(c.k, cur.root, cur.quality || ''), x, cy + 65); }
       x += cw;
     }
+    // what to improvise with over it: the scale, and its notes
+    const queue = ui.queue || [];
+    const nowScale = queue[0]?.scale;
+    let lineY = cy + 96;
+    if (nowScale) {
+      g.font = `500 ${narrow ? 12 : 15}px ${SANS}`; g.fillStyle = hexA(C.right, 0.95 * (0.6 + 0.4 * lit));
+      g.fillText(`improvise: ${nowScale.name}`, cx, lineY);
+      g.font = `400 ${narrow ? 10 : 12}px ${MONO}`; g.fillStyle = hexA(C.right, 0.6);
+      g.fillText(nowScale.pcs.map((p) => st.noteName(p)).join('  '), cx, lineY + 18);
+      lineY += 44;
+    }
     // where the playing comes from: the three chords the paths are read from, their functions and their motion
     const cx3 = st.context;
     if (ui.showContext && cx3 && cx3.window.length >= 2) {
       const chain = cx3.window.map((w, i) => (i === cx3.window.length - 1 ? `[${w.name}]` : w.name)).join(' › ');
       const extra = [cx3.motion.join(' · '), cx3.phrase ? `in “${cx3.phrase}”` : ''].filter(Boolean).join(' · ');
       g.font = `500 ${narrow ? 10 : 12}px ${SANS}`; g.fillStyle = hexA('#7fd6a3', 0.9 * (0.6 + 0.4 * lit));
-      g.fillText(`coming from  ${chain}`, cx, cy + 94);
+      g.fillText(`coming from  ${chain}`, cx, lineY);
       g.font = `400 ${narrow ? 9.5 : 11}px ${SANS}`; g.fillStyle = hexA(C.ink, 0.5);
-      g.fillText(extra, cx, cy + 111);
+      g.fillText(extra, cx, lineY + 17);
+      lineY += 36;
     }
-    if (!st.live) { g.font = `400 11px ${SANS}`; g.fillStyle = C.dim; g.fillText('last chord · paths stay until you play again', cx, cy + (ui.showContext && st.context?.window.length >= 2 ? 128 : 92)); }
+    if (!st.live) { g.font = `400 11px ${SANS}`; g.fillStyle = C.dim; g.fillText('last chord · paths stay until you play again', cx, lineY); }
+
+    // the queue, like the next pieces in Tetris: now, next (if you follow the keys below), then — fading as they get further
+    if (queue.length > 1) {
+      if (!narrow && W >= 980) {
+        const qw = 210; const qx = W - qw - 24; let qy = Math.max(cy - 40, H * 0.42);
+        g.textAlign = 'left';
+        const label = ['NOW', 'NEXT', 'THEN'];
+        queue.forEach((q, i) => {
+          const a = [1, 0.72, 0.42][i];
+          const col = i === 0 ? C.left : i === 1 ? (MOODS[ui.lastSuggestions?.[ui.focus]?.mood]?.color || C.right) : C.ink;
+          g.globalAlpha = a;
+          g.fillStyle = hexA('#0b1020', 0.75); roundRect(g, qx, qy, qw, 66, 10); g.fill();
+          g.strokeStyle = hexA(col, i === 0 ? 0.8 : 0.55); g.lineWidth = i === 0 ? 1.5 : 1; if (i === 2) g.setLineDash([4, 4]);
+          roundRect(g, qx, qy, qw, 66, 10); g.stroke(); g.setLineDash([]);
+          g.font = `600 9.5px ${SANS}`; g.fillStyle = hexA(col, 0.95); g.fillText(label[i], qx + 12, qy + 17);
+          g.font = `400 9.5px ${MONO}`; g.fillStyle = hexA(C.ink, 0.6); g.fillText(q.numeral || '', qx + 52, qy + 17);
+          g.font = `500 20px ${SANS}`; g.fillStyle = hexA(C.ink, 1); g.fillText(q.name, qx + 12, qy + 41);
+          if (q.scale) { g.font = `400 11px ${SANS}`; g.fillStyle = hexA(C.right, 0.9); g.fillText(q.scale.name, qx + 12, qy + 58); }
+          g.globalAlpha = 1;
+          if (i < queue.length - 1) { g.fillStyle = hexA(C.ink, 0.35 * a); g.font = `400 13px ${SANS}`; g.fillText('↓', qx + qw / 2 - 4, qy + 81); }
+          qy += 88;
+        });
+      } else {
+        g.textAlign = 'center'; g.font = `400 ${narrow ? 10.5 : 12}px ${SANS}`; g.fillStyle = hexA(C.ink, 0.55);
+        g.fillText(queue.slice(1).map((q, i) => `${i ? 'then' : 'next'} ${q.name}${q.scale ? ` (${q.scale.name})` : ''}`).join('  →  '), cx, lineY + (st.live ? 0 : 18));
+      }
+    }
 
     // ---- the way here: the last chords, and the progression they make
     if (ui.showHistory && st.history.length) {
@@ -242,7 +281,8 @@ export function createKeyboard(canvas) {
     const target = new Set(focus ? focus.voicing.notes : []);
     const stays = new Set(focus ? focus.voicing.stays : []);
     const moving = new Map(focus ? focus.voicing.moves.map((m) => [m.from, m.to]) : []);
-    const scale = ui.scaleDots && st.key ? scalePcs(st.key) : null;
+    const scale = ui.scaleDots ? new Set(ui.scaleNow || (st.key ? [...scalePcs(st.key)] : [])) : null;
+    const nextAdds = ui.scaleDots && ui.scaleNext ? new Set(ui.scaleNext.filter((p) => !scale?.has(p))) : null;
     const pulse = 0.5 + 0.5 * Math.sin(t * 4);
 
     const paintKey = (k) => {
@@ -269,9 +309,13 @@ export function createKeyboard(canvas) {
         if (stays.has(k)) { g.strokeStyle = hexA(mood.color, 0.95); g.lineWidth = 2.5; roundRect(g, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 3); g.stroke(); }
         if (moving.has(k)) { g.strokeStyle = hexA('#ffffff', 0.5 + 0.4 * pulse); g.setLineDash([4, 3]); g.lineWidth = 1.5; roundRect(g, r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5, 3); g.stroke(); g.setLineDash([]); }
       }
-      if (scale && scale.has(((k % 12) + 12) % 12)) {
-        g.fillStyle = r.black ? 'rgba(255,190,120,0.55)' : 'rgba(150,100,40,0.45)';
-        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h - (r.black ? 8 : 10), r.black ? 2 : 2.4, 0, TAU); g.fill();
+      const pc = ((k % 12) + 12) % 12;
+      if (scale && scale.has(pc)) {
+        g.fillStyle = r.black ? 'rgba(159,208,255,0.8)' : 'rgba(40,110,190,0.6)';
+        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h - (r.black ? 8 : 10), r.black ? 2.2 : 2.6, 0, TAU); g.fill();
+      } else if (nextAdds && nextAdds.has(pc)) {
+        g.strokeStyle = r.black ? 'rgba(159,208,255,0.6)' : 'rgba(40,110,190,0.5)'; g.lineWidth = 1.2;
+        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h - (r.black ? 8 : 10), r.black ? 2.6 : 3, 0, TAU); g.stroke();
       }
       const label = ui.names === 'all' || (ui.names !== 'off' && (down || pedalled || target.has(k))) || (ui.names !== 'off' && k % 12 === 0);
       if (label && layout.ww > 14) {
@@ -303,13 +347,9 @@ export function createKeyboard(canvas) {
       g.fillText(`→ ${focus.name}  ${focus.numeral}  ·  ${focus.voicing.moves.length ? `move ${focus.voicing.moves.length}` : 'already there'}`, W - 10, 16);
     }
     // where the left hand is read (a bracket under the band), or the split point
-    const lk = st.live ? st.left : [];
     if (ui.split === 'note') {
       const r = rect(ui.splitNote) || rect(ui.splitNote + 1);
       if (r) { g.strokeStyle = hexA(C.left, 0.7); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(r.x, 12); g.lineTo(r.x, BAND); g.stroke(); g.setLineDash([]); g.font = `500 10px ${SANS}`; g.textAlign = 'left'; g.fillStyle = hexA(C.left, 0.85); g.fillText('L | R', r.x - 13, 10); }
-    } else if (lk.length) {
-      const a = rect(lk[0]); const b = rect(lk[lk.length - 1]);
-      if (a && b) { g.strokeStyle = hexA(C.left, 0.8); g.lineWidth = 1.5; g.beginPath(); g.moveTo(a.x + 2, BAND - 2); g.lineTo(a.x + 2, BAND - 8); g.lineTo(b.x + b.w - 2, BAND - 8); g.lineTo(b.x + b.w - 2, BAND - 2); g.stroke(); g.font = `500 10px ${SANS}`; g.textAlign = 'left'; g.fillStyle = hexA(C.left, 0.9); g.fillText('left hand · chord', a.x + 2, BAND - 12); }
     }
     if (st.pedal) { g.font = `500 10px ${SANS}`; g.textAlign = 'left'; g.fillStyle = C.pedal; g.fillText('● pedal', 10, 16); }
     // notes played outside the visible range: a mark at that edge

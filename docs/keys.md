@@ -89,6 +89,47 @@ wins. A path chosen this way says so with **◆** and its reason. Under the chor
 their functions (T rest, S move away, D tension) and the motion or progression they make.
 *Settings → Paths → Choose paths from the last 3 chords* switches this off.
 
+## Feeling, variety and surprises
+
+Choose a **feeling** at the top: Free, Happy, Dreamy, Melancholic, Dark, Mysterious, Epic or Jazzy
+(`client/src/keys/feelings.js`). A feeling does not pick chords by itself; it tilts the ranking in three ways:
+- **degrees in the key:** happy likes I, IV, V, the Lydian II and the ♭VII lift; melancholic likes vi, iii and the
+  minor iv;
+- **kinds of chord:** major, minor, dominant, diminished, suspended, augmented;
+- **root motion:** a fifth down for jazzy, a major third for dreamy and mysterious, a semitone or tritone for dark.
+
+Degrees a feeling rejects (the Neapolitan ♭II when happy, a major I when dark) are left out unless the phrase itself
+strongly asks for them.
+
+It also **colours** the chords: add9 and 6 for happy; maj7, maj9 and maj7♯11 for dreamy; m9 and madd9 for
+melancholic; 9, 13 and 7♭9 for jazzy. A colour never brings notes from outside the key into a chord that was inside it.
+
+Each feeling has a few **surprises**, deliberate moves writers use for that feeling, each with its reason:
+- happy: the Lydian II, the ♭VII lift, a major third up, the gospel I7, the key-change lift;
+- dreamy: ♭VImaj7, IVmaj7♯11, a mediant drift down, a suspended hover;
+- dark: the Neapolitan, a tritone away, sinking a semitone;
+- jazzy: tritone substitute, backdoor ♭VII9, a ii–V to a new place, a Coltrane turn.
+
+One surprise is drawn among the paths, marked **★**.
+
+**Variety** (Settings → Paths, 60 % by default) makes it feel new: every new chord, and every visit, draws afresh among
+the good candidates, always within the feeling and what the last three chords ask for. A chord you just played, or that
+was just shown first, ranks a little lower. Holding a chord does not change the draw. At 0 % the same chords always give
+the same paths.
+
+## Now, next, then — and what to improvise with
+
+Above the chord is the key; under it is the scale to improvise with over it, and its notes (`client/src/keys/scales.js`,
+chord-scale theory):
+- by degree: ii Dorian, iii Phrygian, IV Lydian, V Mixolydian, vi Aeolian, vii Locrian;
+- dominants by where they go: Mixolydian into major, Phrygian dominant into minor, Lydian dominant for tritone subs and
+  backdoor dominants, Altered or diminished for altered dominants;
+- borrowed and chromatic major chords on Lydian.
+
+On the right, like the next pieces in Tetris, **NOW → NEXT → THEN**, fading as they get further away: the chord in
+focus on the keys, and the chord the paths would choose after it, each with its scale. Play something else and all of
+it is read again. On the keyboard, blue dots mark the scale now and rings mark the notes the next scale adds.
+
 ## Settings and modules
 
 - **Paths**: how many (3–6), which moods, labels on or off, hear a path when you point at it.

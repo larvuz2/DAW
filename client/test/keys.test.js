@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { createEngine, ENGINE_DEFAULTS, degreeName } from '../src/keys/engine.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-function engine(over = {}) { return createEngine({ ...structuredClone(ENGINE_DEFAULTS), ...over }); }
+// (variety 0: the same chords always give the same paths, so the checks below are exact)
+function engine(over = {}) { return createEngine({ ...structuredClone(ENGINE_DEFAULTS), variety: 0, ...over }); }
 const play = (e, notes) => { e.allOff(); for (const n of notes) e.noteOn(n, 0.8); };
 
 test('the lowest notes are the left hand and name the chord; the rest is melody', () => {
@@ -131,4 +132,48 @@ test('the paths follow the last three chords: a ii–V wants home, a secondary d
   for (const ch of [[50, 53, 57, 60], [43, 53, 59]]) { play(e, ch); await wait(170); }
   assert.equal(e.state.context.window.length, 0);
   assert.ok(e.state.suggestions.every((x) => !x.context));
+});
+
+
+test('a feeling tilts the paths and brings its surprises; variety draws anew for a new session, not for a held chord', async () => {
+  const paths = async (feeling, seed, variety = 0.6) => {
+    const e = engine({ keyMode: 'lock', lockedKey: 'C major', feeling, seed, variety });
+    e.tick();
+    for (const ch of [[48, 52, 55], [45, 52, 57, 60]]) { play(e, ch); await wait(170); }
+    return e;
+  };
+  // dreamy: major sevenths and ninths, a floating borrowed chord
+  let e = await paths('dreamy', 11);
+  assert.ok(e.state.suggestions.some((x) => /maj7|maj9|m9|m11/.test(x.name)), e.state.suggestions.map((x) => x.name).join(' '));
+  assert.ok(e.state.suggestions.some((x) => x.surprise), 'one surprise among the paths');
+  // jazzy: a tritone substitute or backdoor dominant is offered as the surprise, with its reason
+  e = await paths('jazzy', 11);
+  const sp = e.state.suggestions.find((x) => x.surprise);
+  assert.ok(sp && /tritone|backdoor|ii–V|Coltrane/.test(sp.surprise));
+  // happy: no Neapolitan (bII major) among the paths
+  for (const seed of [1, 2, 3, 4, 5]) {
+    e = await paths('happy', seed);
+    assert.ok(!e.state.suggestions.some((x) => x.numeral.startsWith('bII')), `seed ${seed}: ${e.state.suggestions.map((x) => x.numeral)}`);
+  }
+  // new sessions draw differently; the same session holding the same chord does not
+  const sets = new Set();
+  for (const seed of [101, 202, 303, 404]) sets.add((await paths('happy', seed)).state.suggestions.map((x) => x.name).join(' '));
+  assert.ok(sets.size >= 2, 'different sessions, different paths');
+  e = await paths('happy', 7);
+  const before = e.state.suggestions.map((x) => x.name).join(' ');
+  e.refresh();
+  assert.equal(e.state.suggestions.map((x) => x.name).join(' '), before);
+});
+
+test('the queue: now, next and then, each with a scale to improvise with', async () => {
+  const e = engine({ keyMode: 'lock', lockedKey: 'C major' });
+  e.tick();
+  for (const ch of [[45, 52, 55, 60], [50, 53, 57, 60], [43, 53, 59]]) { play(e, ch); await wait(170); }
+  const q = e.queueFor(0);
+  assert.deepEqual(q.map((x) => x.role), ['now', 'next', 'then']);
+  assert.equal(q[0].name, 'G7');
+  assert.equal(q[0].scale.name, 'G Mixolydian');
+  assert.equal(q[1].name, 'Cmaj7');
+  assert.equal(q[1].scale.name, 'C Ionian');
+  assert.ok(q[2].name && q[2].scale.pcs.length >= 5);
 });
