@@ -155,6 +155,43 @@ On the right, like the next pieces in Tetris, **NOW → NEXT → THEN**, fading 
 focus on the keys, and the chord the paths would choose after it, each with its scale. Play something else and all of
 it is read again. On the keyboard, blue dots mark the scale now and rings mark the notes the next scale adds.
 
+## Rhythm (the second tab)
+
+The **Rhythm** tab at the top of the page is for reading and hearing rhythm. It has no pitches, only note values.
+- **Time signature:** 4/4 by default. Also 3/4, 2/4, 5/4, 2/2, 6/8, 9/8, 12/8, 5/8 (2+3) and 7/8 (2+2+3).
+- **Tempo:** counts the meter's beat. That is a quarter in x/4, a half in 2/2, a dotted quarter in 6/8, 9/8 and 12/8,
+  and an eighth in 5/8 and 7/8.
+- **Metronome:** turns on and off. It clicks high on 1 and lower on the other beats. In 5/8 and 7/8 it also gives a
+  soft click on the eighths inside each group.
+- **Count-in:** an optional bar of clicks before the rhythm starts.
+- **Loop.**
+- **Level:**
+  1. redonda, blanca, negra;
+  2. adds corcheas and the quarter rest;
+  3. adds semicorcheas, dotted values and the eighth rest;
+  4. adds tresillos and syncopation.
+
+The bar plays on the audio clock while you watch it. A playhead moves across the bar, the sounding note lights up,
+the beat lights blink, and the counting is written under the notes:
+- "1 e & a" for sixteenths;
+- "1 & a" for eighths in compound time;
+- "1 trip let" for triplets;
+- rests are counted in brackets.
+
+Each note sounds as a wooden attack plus a soft tone that holds for the note's length. That way a whole note and a
+quarter note followed by rests sound different.
+
+There are three modes:
+- **Learn the values:** a card for each value, rest, dotted value and the triplet, with its Spanish and English name
+  and how many beats it lasts. Click a card to see a bar of it big, hear it and count it.
+- **Listen & choose:** hear a bar (the notes stay hidden), then pick it from four. The three wrong answers are
+  look-alikes: the same bar with one beat changed, and one other bar.
+- **Listen & write:** hear a bar, then write it from a palette of values. The palette has a dotted toggle, a rest
+  toggle, a triplet button, Undo, Clear, and "Hear what I wrote". Check marks each note green or red by where it
+  starts, and shows the bar you heard, counted.
+
+The page keeps a score and a streak for each exercise. The settings are remembered in the browser.
+
 ## Settings and modules
 
 - **Paths**: how many (3–6), which moods, labels on or off, hear a path when you point at it.
@@ -176,7 +213,9 @@ Settings are kept in the browser (`localStorage`).
 - `input.js`: Web MIDI and the computer keyboard;
 - `sound.js`: the built-in piano;
 - `draw.js`: the two canvases;
-- `main.js`: settings and modules.
+- `main.js`: settings, modules and the Harmony | Rhythm tabs;
+- `rhythm/`: `model.js` (values, meters, seeded bars, look-alike wrong answers, checking, counting; tested in
+  `client/test/rhythm.test.js`), `notation.js` (one bar as SVG), `player.js` (plays a bar on the audio clock), `ui.js` (the tab).
 
 Vite builds it as a second page of the studio (`rollupOptions.input`). `npm run keys:file` (`scripts/keys-standalone.mjs`)
 bundles it with esbuild into one HTML file, `client/dist/ggs-keys.html`; `--fragment` writes the page without its

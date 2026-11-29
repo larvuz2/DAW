@@ -49,3 +49,35 @@ test('the studio serves GGS Keys with its own security headers', async ({ reques
   // Web MIDI is not switched off by the studio's permissions policy
   expect(res.headers()['permissions-policy'] || '').not.toMatch(/midi=\(\)/);
 });
+
+test('GGS Keys: the Rhythm tab teaches the values and checks an answer', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/keys.html');
+  await page.click('.tabs [data-view=rhythm]');
+  await expect(page.locator('#rhythm-view')).toBeVisible();
+  await expect(page.locator('#map')).toBeHidden();
+  await expect(page.locator('#rh-meter')).toHaveValue('4/4');
+  // learn: a card plays its bar (the playhead's job exists while it sounds)
+  await page.click('.rh-card >> nth=2');
+  await expect(page.locator('#rh-title')).toContainText('Negra');
+  await expect.poll(() => page.evaluate(() => window.ggsKeys.rhythm.state.playing)).toBe(true);
+  // listen & choose: four options, one of them right
+  await page.click('[data-mode=choose]');
+  await expect(page.locator('.rh-option')).toHaveCount(4);
+  await page.click('.rh-option >> nth=0');
+  await expect(page.locator('.rh-option.right')).toHaveCount(1);
+  await expect(page.locator('#rh-score')).toContainText('/ 1 right');
+  // listen & write: write the answer itself, it checks as right
+  await page.click('[data-mode=write]');
+  await page.evaluate(() => { const r = window.ggsKeys.rhythm; for (const e of r.state.question.answer) r.addWritten({ ...e }); });
+  await page.click('#rh-check');
+  await expect(page.locator('#rh-title')).toHaveText('Right!');
+  // another time signature, and back to the harmony map
+  await page.selectOption('#rh-meter', '6/8');
+  await expect(page.locator('#rh-beat-unit')).toContainText('dotted quarters');
+  await page.click('.tabs [data-view=harmony]');
+  await expect(page.locator('#map')).toBeVisible();
+  expect(errors).toEqual([]);
+});

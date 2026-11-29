@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.29.0 — GGS Keys: a Rhythm tab
+
+- **A new Rhythm tab** next to Harmony. It covers note values only, with no pitches.
+- **Settings:** time signature (4/4 by default, plus 3/4, 2/4, 5/4, 2/2, 6/8, 9/8, 12/8, 5/8 and 7/8), tempo, a
+  metronome you can switch on and off, a count-in bar, loop, and four levels (from redonda, blanca and negra up to
+  tresillos and syncopation).
+- **The bar on screen:** it plays on the audio clock with a playhead, the sounding note lit, beat lights, and the
+  counting under the notes.
+- **Learn the values:** a card per value, rest, dotted value and triplet, with Spanish and English names.
+- **Listen & choose:** pick the bar you heard from four look-alikes.
+- **Listen & write:** write the bar you heard from a palette. Check marks each note green or red.
+- Each exercise keeps a score and a streak.
+- Each note holds a soft tone for its length, so durations can be heard, not just the attacks.
+
 ## 0.28.0 — GGS Keys names chords like a pianist
 
 - **A new chord namer** (`naming.js`), from the bass up, by register and in the key. It reads 9ths above the octave

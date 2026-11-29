@@ -4,6 +4,7 @@ import { FEELINGS } from './feelings.js';
 import { createSound } from './sound.js';
 import { createInput } from './input.js';
 import { createMap, createKeyboard } from './draw.js';
+import { createRhythmTab } from './rhythm/ui.js';
 import { findProgressions, progressionInKey } from '../../../packages/core/src/chordflow.js';
 import { readChord } from '../../../packages/core/src/harmony.js';
 
@@ -15,7 +16,7 @@ const DEFAULTS = {
   audition: true, focusMode: 'nearest', showContext: true, latch: false, typing: true,
   sound: true, volume: 0.7, device: 'all', channel: 0,
   modules: { practice: false, metronome: false, monitor: false },
-  bpm: 96, practiceId: '', practiceKey: 'auto'
+  bpm: 96, practiceId: '', practiceKey: 'auto', view: 'harmony'
 };
 const load = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch { return { ...DEFAULTS }; } };
 const settings = load();
@@ -245,7 +246,7 @@ function bindSettings() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openDrawer(false); });
   on('set-device', 'change', (e) => { settings.device = e.target.value; save(); input.chooseDevice(e.target.value); });
   on('set-channel', 'change', (e) => { settings.channel = Number(e.target.value); save(); input.chooseChannel(settings.channel); });
-  on('set-typing', 'change', (e) => { settings.typing = e.target.checked; input.typing.enabled = e.target.checked; save(); });
+  on('set-typing', 'change', (e) => { settings.typing = e.target.checked; input.typing.enabled = e.target.checked && settings.view !== 'rhythm'; save(); });
   on('set-latch', 'change', (e) => { settings.latch = e.target.checked; save(); engine.allOff(); sound.allOff(); });
   on('set-split', 'change', (e) => { set('split', e.target.value); $('row-split-note').hidden = e.target.value !== 'note'; $('row-span').hidden = e.target.value !== 'auto'; });
   on('set-split-note', 'change', (e) => set('splitNote', Number(e.target.value)));
@@ -331,4 +332,24 @@ engine.on((type) => { if (type === 'chord') practicePanel(); });
 if (navigator.permissions?.query) navigator.permissions.query({ name: 'midi' }).then((p) => { if (p.state === 'granted') input.connect(); }).catch(() => {});
 requestAnimationFrame(frame);
 // for tests and for anything that wants to play into the page
-window.ggsKeys = { noteOn, noteOff, pedal, engine, settings, setRange };
+// ------------------------------------------------------------------------------------------------ tabs
+// Harmony = the map and the keyboard; Rhythm = note values, a metronome and ear exercises (built the first time it opens)
+let rhythm = null;
+function showView(view) {
+  settings.view = view === 'rhythm' ? 'rhythm' : 'harmony'; save();
+  document.body.dataset.view = settings.view;
+  document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === settings.view)));
+  $('rhythm-view').hidden = settings.view !== 'rhythm';
+  input.typing.enabled = settings.view === 'harmony' && settings.typing; // letters must not play notes over the exercises
+  if (settings.view === 'rhythm') {
+    rhythm ||= createRhythmTab({ root: $('rhythm-view'), getContext: () => sound.ensure(), settings, save });
+    rhythm.show(true);
+  } else {
+    rhythm?.show(false);
+    window.dispatchEvent(new Event('resize')); // the canvases were hidden: measure them again
+  }
+}
+document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+showView(settings.view);
+
+window.ggsKeys = { noteOn, noteOff, pedal, engine, settings, setRange, showView, get rhythm() { return rhythm; } };
