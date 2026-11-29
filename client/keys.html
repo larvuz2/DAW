@@ -107,7 +107,46 @@
   .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
   .tabs button { background: transparent; color: var(--dim); border: 0; padding: 6px 14px; font: inherit; cursor: pointer; }
   .tabs button[aria-selected="true"] { background: rgba(255, 166, 74, 0.16); color: var(--left); }
-  body[data-view="rhythm"] .h-only, body[data-view="rhythm"] main, body[data-view="rhythm"] .board { display: none !important; }
+  body[data-view="rhythm"] .h-only, body[data-view="rhythm"] main, body[data-view="rhythm"] .board, body[data-view="rhythm"] #midi-pill { display: none !important; }
+  body[data-view="learn"] .h-only, body[data-view="learn"] main { display: none !important; }
+  /* Chords & Scales: lessons | the exercise | the mode; the keyboard stays below */
+  #learn-view { grid-row: 2; overflow: hidden; min-height: 0; }
+  .ln { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; gap: 14px; padding: 12px 16px; max-width: 1400px; margin: 0 auto; align-items: start; height: 100%; box-sizing: border-box; }
+  .ln > * { max-height: 100%; overflow: auto; box-sizing: border-box; }
+  .ln-path { display: grid; gap: 10px; }
+  .ln-part { display: grid; gap: 2px; } .ln-part > small { color: var(--dim); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; }
+  .ln-lesson { display: flex; gap: 8px; align-items: center; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 5px 8px; cursor: pointer; }
+  .ln-lesson i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; display: grid; place-items: center; font-style: normal; font-size: 10px; }
+  .ln-lesson.done i { border-color: var(--good); background: rgba(127, 214, 163, 0.2); } .ln-lesson.done i::after { content: "✓"; color: var(--good); }
+  .ln-lesson:hover { border-color: var(--line); } .ln-lesson.sel { background: rgba(255, 166, 74, 0.12); border-color: rgba(255, 166, 74, 0.5); }
+  .ln-main { display: grid; gap: 10px; min-width: 0; }
+  .ln-top { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .ln-field { display: inline-flex; gap: 8px; align-items: center; color: var(--dim); font-size: 12px; } .ln-field select { width: auto; color: var(--left); font-size: 14px; }
+  .ln-card { background: var(--deep); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; }
+  .ln-head small { color: var(--left); font-size: 11px; letter-spacing: 0.06em; } .ln-head h2 { margin: 2px 0 4px; font-size: 20px; font-weight: 600; }
+  .ln-prompt { display: grid; gap: 2px; } .ln-label { color: var(--dim); font-size: 12px; }
+  .ln-big { font-size: 34px; font-weight: 650; line-height: 1.15; } .ln-big em { font-style: normal; font-size: 18px; color: var(--left); margin-left: 8px; font-weight: 500; }
+  .ln-prompt > span:last-child { color: var(--dim); } .ln-prompt b:not(.ln-big) { color: var(--ink); }
+  .ln-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ln-chip { display: inline-grid; justify-items: center; min-width: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
+  .ln-chip small { color: var(--dim); font-weight: 400; font-size: 10.5px; }
+  .ln-chip.did { border-color: rgba(127, 214, 163, 0.5); color: var(--good); } .ln-chip.now { border-color: var(--left); box-shadow: 0 0 14px rgba(255, 166, 74, 0.35); color: var(--left); }
+  .ln-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); } .ln-dot.did { background: var(--good); } .ln-dot.now { background: var(--left); box-shadow: 0 0 10px var(--left); }
+  .ln-cards { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; width: 100%; }
+  .ln-ccard { flex: none; display: grid; gap: 1px; min-width: 92px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; opacity: 0.55; }
+  .ln-ccard small { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; min-height: 13px; } .ln-ccard b { font-size: 17px; } .ln-ccard em { font-style: normal; color: var(--left); font-size: 12px; min-height: 16px; } .ln-ccard span { font: 11px var(--mono); color: var(--right); }
+  .ln-ccard.did { opacity: 0.35; } .ln-ccard.now { opacity: 1; border-color: var(--left); box-shadow: 0 0 18px rgba(255, 166, 74, 0.3); } .ln-ccard.next { opacity: 0.85; border-style: dashed; border-color: var(--right); }
+  .ln-feedback { min-height: 20px; color: var(--dim); } .ln-feedback[data-kind="good"] { color: var(--good); } .ln-feedback[data-kind="bad"] { color: var(--bad); }
+  .ln-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .ln-actions .grow { flex: 1; } .ln-actions select { width: auto; max-width: 100%; }
+  .ln-mode { background: var(--deep); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; font-size: 13px; }
+  .ln-mode > small { color: var(--dim); } .ln-mode h3 { margin: 0; font-size: 18px; color: var(--left); } .ln-mode p { margin: 0; color: var(--dim); } .ln-mode p b { color: var(--ink); font-weight: 500; margin-right: 4px; }
+  .ln-notes { display: flex; flex-wrap: wrap; gap: 4px; } .ln-notes span { display: inline-grid; justify-items: center; min-width: 30px; padding: 3px 4px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; }
+  .ln-notes span small { color: var(--dim); font-weight: 400; font-size: 10px; } .ln-notes span.colour { border-color: var(--left); color: var(--left); }
+  .ln-bright { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; } .ln-bright i { width: 22px; height: 6px; border-radius: 3px; background: var(--line); } .ln-bright i.on { background: var(--left); box-shadow: 0 0 8px var(--left); } .ln-bright small { color: var(--dim); font-size: 10.5px; width: 100%; }
+  .ln-dia { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .ln-dia button { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font: inherit; font-weight: 600; padding: 4px 2px; cursor: pointer; display: grid; justify-items: center; }
+  .ln-dia button small { color: var(--left); font-weight: 400; font-size: 10.5px; } .ln-dia button:hover { border-color: rgba(255, 166, 74, 0.6); }
+  @media (max-width: 1100px) { #learn-view { overflow: auto; } .ln { grid-template-columns: 190px minmax(0, 1fr); height: auto; } .ln > * { max-height: none; overflow: visible; } .ln-path { max-height: 70vh; overflow: auto; } .ln-mode { grid-column: 1 / -1; } }
+  @media (max-width: 720px) { .ln { grid-template-columns: 1fr; padding: 10px 12px; } .ln-path { display: flex; overflow-x: auto; gap: 6px; max-height: none; } .ln-part { display: flex; gap: 4px; } .ln-part > small { display: none; } .ln-lesson { white-space: nowrap; border-color: var(--line); } .ln-big { font-size: 26px; } }
   #rhythm-view { grid-row: 2 / 4; overflow: auto; min-height: 0; }
   .rh { max-width: 1180px; margin: 0 auto; padding: 14px 16px 40px; display: grid; gap: 14px; }
   .rh-bar { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
@@ -160,8 +199,8 @@
 <div class="app">
   <header>
     <div class="brand">GGS Keys <span>· live harmony</span></div>
-    <nav class="tabs" role="tablist" aria-label="Sections"><button type="button" role="tab" data-view="harmony" aria-selected="true">Harmony</button><button type="button" role="tab" data-view="rhythm" aria-selected="false">Rhythm</button></nav>
-    <button class="h-only pill" id="midi-pill" type="button" data-state="idle" title="Connect a USB MIDI keyboard"><i></i><span id="midi-text">Connect MIDI keyboard</span></button>
+    <nav class="tabs" role="tablist" aria-label="Sections"><button type="button" role="tab" data-view="harmony" aria-selected="true">Harmony</button><button type="button" role="tab" data-view="learn" aria-selected="false">Chords &amp; Scales</button><button type="button" role="tab" data-view="rhythm" aria-selected="false">Rhythm</button></nav>
+    <button class="pill" id="midi-pill" type="button" data-state="idle" title="Connect a USB MIDI keyboard"><i></i><span id="midi-text">Connect MIDI keyboard</span></button>
     <div class="h-only key" aria-live="polite"><b id="key-name">C major</b><div class="meter"><div id="key-meter"></div></div><small id="key-alt">listening…</small></div>
     <label class="h-only feel" title="The feeling the paths lean towards">Feeling <select id="feeling"></select></label>
     <div class="h-only legend" id="legend" aria-label="Path colours"></div>
@@ -195,6 +234,7 @@
     </div>
     <canvas id="keys" role="img" aria-label="Piano keyboard: pressed keys glow, the next chord shows as ghost keys"></canvas>
   </section>
+  <section id="learn-view" aria-label="Chords and scales" hidden></section>
   <section id="rhythm-view" aria-label="Rhythm" hidden></section>
 </div>
 

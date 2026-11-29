@@ -5,6 +5,7 @@ import { createSound } from './sound.js';
 import { createInput } from './input.js';
 import { createMap, createKeyboard } from './draw.js';
 import { createRhythmTab } from './rhythm/ui.js';
+import { createLearnTab } from './learn/ui.js';
 import { findProgressions, progressionInKey } from '../../../packages/core/src/chordflow.js';
 import { readChord } from '../../../packages/core/src/harmony.js';
 
@@ -36,8 +37,8 @@ sound.settings.on = settings.sound; sound.setVolume(settings.volume);
 const ui = { focus: -1, hover: -1, lastSuggestions: [], inputHint: '' };
 
 // ------------------------------------------------------------------------------------------------- notes in
-function noteOn(k, vel) { engine.noteOn(k, vel); sound.noteOn(k, vel); followRange(k); practiceCheck(); }
-function noteOff(k) { engine.noteOff(k); sound.noteOff(k); }
+function noteOn(k, vel) { engine.noteOn(k, vel); sound.noteOn(k, vel); followRange(k); practiceCheck(); if (settings.view === 'learn') learn?.onNote(k, true); }
+function noteOff(k) { engine.noteOff(k); sound.noteOff(k); if (settings.view === 'learn') learn?.onNote(k, false); }
 function pedal(on) { engine.pedal(on); sound.pedal(on); }
 const input = createInput({
   onNote: (k, on, v) => (on ? noteOn(k, v) : noteOff(k)),
@@ -103,6 +104,11 @@ function frame(now) {
   ui.lastSuggestions = st.suggestions;
   const queue = ui.focus >= 0 ? engine.queueFor(ui.focus) : engine.queueFor(-1);
   const view = { ...ui, queue, scaleNow: queue[0]?.scale?.pcs || null, scaleNext: queue[1]?.scale?.pcs || null, showContext: settings.showContext, showPaths: settings.showPaths, showWords: settings.showWords, showHistory: settings.showHistory, range: settings.range, names: settings.names, scaleDots: settings.scaleDots, split: settings.split, splitNote: settings.splitNote };
+  if (settings.view === 'learn' && learn) { // the lesson decides what the keyboard shows: the next note, or the next chord's keys
+    const lv = learn.keyboardView();
+    keyboard.draw({ ...st, suggestions: lv.focus ? [lv.focus] : [], noteName: lv.noteName }, { ...view, focus: lv.focus ? 0 : -1, scaleNow: lv.scale, scaleNext: null, scaleDots: !!lv.scale }, now);
+    return;
+  }
   map.draw(st, view, now);
   keyboard.draw(st, view, now);
   headerKey(st);
@@ -335,21 +341,27 @@ requestAnimationFrame(frame);
 // ------------------------------------------------------------------------------------------------ tabs
 // Harmony = the map and the keyboard; Rhythm = note values, a metronome and ear exercises (built the first time it opens)
 let rhythm = null;
+let learn = null;
 function showView(view) {
-  settings.view = view === 'rhythm' ? 'rhythm' : 'harmony'; save();
+  settings.view = ['rhythm', 'learn'].includes(view) ? view : 'harmony'; save();
   document.body.dataset.view = settings.view;
   document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === settings.view)));
   $('rhythm-view').hidden = settings.view !== 'rhythm';
-  input.typing.enabled = settings.view === 'harmony' && settings.typing; // letters must not play notes over the exercises
+  $('learn-view').hidden = settings.view !== 'learn';
+  input.typing.enabled = settings.view !== 'rhythm' && settings.typing; // letters must not play notes over the rhythm exercises
+  if (settings.view === 'learn') {
+    learn ||= createLearnTab({ root: $('learn-view'), settings, save, sound, voice: (from, chord) => engine.voiceFrom(from, chord), held: () => [...new Set([...engine.state.down.keys(), ...engine.state.held])] });
+    learn.show(true);
+  }
   if (settings.view === 'rhythm') {
     rhythm ||= createRhythmTab({ root: $('rhythm-view'), getContext: () => sound.ensure(), settings, save });
     rhythm.show(true);
   } else {
     rhythm?.show(false);
-    window.dispatchEvent(new Event('resize')); // the canvases were hidden: measure them again
+    if (settings.view === 'harmony') window.dispatchEvent(new Event('resize')); // the canvases were hidden: measure them again
   }
 }
 document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 showView(settings.view);
 
-window.ggsKeys = { noteOn, noteOff, pedal, engine, settings, setRange, showView, get rhythm() { return rhythm; } };
+window.ggsKeys = { noteOn, noteOff, pedal, engine, settings, setRange, showView, get rhythm() { return rhythm; }, get learn() { return learn; } };

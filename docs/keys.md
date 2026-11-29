@@ -155,7 +155,71 @@ On the right, like the next pieces in Tetris, **NOW → NEXT → THEN**, fading 
 focus on the keys, and the chord the paths would choose after it, each with its scale. Play something else and all of
 it is read again. On the keyboard, blue dots mark the scale now and rings mark the notes the next scale adds.
 
-## Rhythm (the second tab)
+## Chords & Scales (the second tab)
+
+A path of 27 lessons, from the very first scale to progressions. The keyboard stays on screen and shows what to play:
+- in a scale, the next note glows and the scale's notes have dots;
+- in a chord, its keys show as ghost keys;
+- in a progression, the next chord's keys show, with an arrow on each key that moves and an outline on the keys that
+  stay.
+
+You can play on a MIDI keyboard, the computer keys or with the mouse. Turn off **Show me the keys** to test
+yourself.
+
+**The key and mode** at the top apply to every lesson marked "in …". You can choose:
+- the seven Greek modes;
+- harmonic and melodic minor;
+- major and minor pentatonic;
+- blues.
+
+**The mode card** on the right shows:
+- the mode's notes, spelled one letter per degree (D♭ minor is written as C♯ minor);
+- its steps (W H W W W H W);
+- what it is, compared with major or minor;
+- its colour note (the ♯4 of Lydian, the 6 of Dorian);
+- how it feels;
+- where it sits from bright to dark;
+- its seven chords with numerals. Click a chord to hear it.
+
+**The lessons:**
+- **Scales:**
+  - the C major scale;
+  - major scales on G, F, D and B♭;
+  - natural minor;
+  - harmonic and melodic minor.
+- **Modes:**
+  - the modes of C major (the white keys from each note);
+  - all seven modes from one note, from the brightest to the darkest;
+  - pentatonics and blues;
+  - your own key and mode.
+- **Chords:**
+  - major triads, then minor triads, then both on all 12 roots;
+  - the chords of your key;
+  - diminished and augmented;
+  - suspended chords;
+  - inversions (the lowest note must be the one asked for);
+  - seventh chords, then the sevenths of your key;
+  - sixths and added ninths;
+  - ninths;
+  - 11ths, 13ths and ♯11.
+
+  A chord counts in any voicing and any octave. The 5th may be left out of chords with four or more notes. A wrong
+  chord gets an answer that says which notes are missing and which do not belong.
+- **Progressions:**
+  - I–IV–V–I;
+  - **Move one key: triads** and **Move one key: sevenths**: a new chain each time, inside your mode. Every chord is
+    one key away from the last one, a half or a whole step.
+  - line clichés;
+  - P, L and R: the neo-Riemannian moves that keep two notes;
+  - ii–V–I;
+  - the progression library filtered to your mode.
+
+  The progressions are voiced by the same voice leading as the live paths. **Exact keys** asks for the voicing shown
+  (in any octave). Each chord card names the scale to improvise with over it.
+
+The page keeps a ✓ on each finished lesson and remembers your key, mode and lesson in the browser.
+
+## Rhythm (the third tab)
 
 The **Rhythm** tab at the top of the page is for reading and hearing rhythm. It has no pitches, only note values.
 - **Time signature:** 4/4 by default. Also 3/4, 2/4, 5/4, 2/2, 6/8, 9/8, 12/8, 5/8 (2+3) and 7/8 (2+2+3).
@@ -213,7 +277,10 @@ Settings are kept in the browser (`localStorage`).
 - `input.js`: Web MIDI and the computer keyboard;
 - `sound.js`: the built-in piano;
 - `draw.js`: the two canvases;
-- `main.js`: settings, modules and the Harmony | Rhythm tabs;
+- `main.js`: settings, modules and the Harmony | Chords & Scales | Rhythm tabs;
+- `learn/`: `model.js` (scales and modes, chord spelling, the chords of a mode, checks, one-key chains, P/L/R walks,
+  the library in a mode, the 27 lessons; tested in `client/test/learn.test.js`) and `ui.js` (the tab, and what the
+  keyboard shows during a lesson);
 - `rhythm/`: `model.js` (values, meters, seeded bars, look-alike wrong answers, checking, counting; tested in
   `client/test/rhythm.test.js`), `notation.js` (one bar as SVG), `player.js` (plays a bar on the audio clock), `ui.js` (the tab).
 

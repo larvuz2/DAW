@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.30.0 — GGS Keys: Chords & Scales
+
+- **A new Chords & Scales tab** with the keyboard on screen and 27 lessons from the very basic up:
+  - scales: major, natural minor, harmonic and melodic minor;
+  - the Greek modes, both as the modes of C major and all seven from one note;
+  - pentatonics and blues;
+  - triads, inversions, the chords of a key, sevenths, 6ths and add9s, 9ths, 11ths and 13ths;
+  - progressions.
+- **What the keyboard shows:** the next note of a scale, the ghost keys of a chord, or the next chord of a progression
+  with an arrow on each key that moves. "Show me the keys" turns it all off for a test.
+- **Move one key:** a new chain of triads or seventh chords each time, inside the chosen mode. Each chord is one key
+  away from the last, a half or a whole step. There are also line clichés, neo-Riemannian P/L/R walks, ii–V–I, and
+  the progression library filtered to the mode.
+- **Key and mode** selectors with a mode card: spelled notes, steps, colour note, feel, place from bright to dark, and
+  the mode's chords with numerals.
+- **Chord checks:** a chord counts in any voicing. A wrong one gets an answer that says which notes are missing and
+  which do not belong. Inversions check the bass. "Exact keys" checks the voicing shown.
+
 ## 0.29.0 — GGS Keys: a Rhythm tab
 
 - **A new Rhythm tab** next to Harmony. It covers note values only, with no pitches.

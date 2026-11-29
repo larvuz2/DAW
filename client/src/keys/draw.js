@@ -356,7 +356,7 @@ export function createKeyboard(canvas) {
       g.font = `600 22px ${SANS}`;
       const lw = g.measureText(`→ ${label}`).width;
       g.font = `400 12px ${MONO}`;
-      const sub = `${focus.numeral}  ·  ${moves ? `move ${focus.voicing.moves.length}: ${moves}` : 'already there'}`;
+      const sub = focus.sub ?? `${focus.numeral}  ·  ${moves ? `move ${focus.voicing.moves.length}: ${moves}` : 'already there'}`;
       const sw = g.measureText(sub).width;
       g.fillStyle = 'rgba(7,9,18,0.82)'; roundRect(g, 6, 5, lw + sw + 34, BAND - 10, 8); g.fill();
       g.strokeStyle = hexA(mood.color, 0.6); g.lineWidth = 1; roundRect(g, 6, 5, lw + sw + 34, BAND - 10, 8); g.stroke();

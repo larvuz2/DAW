@@ -81,3 +81,41 @@ test('GGS Keys: the Rhythm tab teaches the values and checks an answer', async (
   await expect(page.locator('#map')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('GGS Keys: Chords & Scales — a scale note by note, a chord, a progression where one key moves', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/keys.html');
+  await page.click('.tabs [data-view=learn]');
+  await expect(page.locator('#learn-view')).toBeVisible();
+  await expect(page.locator('#keys')).toBeVisible(); // the keyboard stays
+  await expect(page.locator('#ln-title')).toHaveText('The C major scale');
+  const play = (ns) => page.evaluate((ns) => { for (const n of ns) window.ggsKeys.noteOn(n, 0.8); }, ns);
+  const lift = (ns) => page.evaluate((ns) => { for (const n of ns) window.ggsKeys.noteOff(n); }, ns);
+  // the C major scale up and down
+  for (const n of [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60]) { await play([n]); await lift([n]); }
+  await expect(page.locator('#ln-feedback')).toContainText('C Ionian');
+  await expect(page.locator('.ln-lesson[data-id=s1]')).toHaveClass(/done/);
+  // a wrong chord is explained, the right one moves on
+  await page.click('.ln-lesson[data-id=c1]');
+  const first = await page.evaluate(() => window.ggsKeys.learn.state.items[0].notes);
+  await play([61, 66, 70]);
+  await expect(page.locator('#ln-feedback')).toContainText('Not yet');
+  await lift([61, 66, 70]);
+  await play(first);
+  await expect.poll(() => page.evaluate(() => window.ggsKeys.learn.state.index)).toBe(1);
+  await lift(first);
+  // move one key: hold the chord, move the key with the arrow
+  await page.click('.ln-lesson[data-id=p2]');
+  const chain = await page.evaluate(() => window.ggsKeys.learn.state.items.map((x) => x.notes));
+  await play(chain[0]);
+  for (let i = 1; i < chain.length; i++) { await lift(chain[i - 1].filter((n) => !chain[i].includes(n))); await play(chain[i].filter((n) => !chain[i - 1].includes(n))); }
+  await expect.poll(() => page.evaluate(() => window.ggsKeys.learn.state.finished)).toBe(true);
+  // another mode changes the scale and its chords
+  await page.selectOption('#ln-root', 'D');
+  await page.selectOption('#ln-mode', 'dorian');
+  await expect(page.locator('#ln-mode-card h3')).toHaveText('D Dorian');
+  await expect(page.locator('.ln-dia button').first()).toContainText('Dm');
+  expect(errors).toEqual([]);
+});
